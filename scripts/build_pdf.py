@@ -249,9 +249,11 @@ def count_pages(pdf_path: Path) -> int:
 def render_png(pdf_path: Path, png_dir: Path) -> None:
     try:
         import pypdfium2 as pdfium  # type: ignore
+        import PIL  # type: ignore  # noqa: F401  # to_pil() below needs Pillow
     except ImportError:
         print(
-            "pypdfium2 не установлен: страницы не отрисованы. Просмотрите PDF другим способом "
+            "pypdfium2 или pillow не установлены (python -m pip install --user pypdfium2 pillow): "
+            "страницы не отрисованы. Просмотрите PDF другим способом "
             "(встроенный просмотр PDF агента, pdftoppm, системный просмотрщик)."
         )
         return
@@ -300,7 +302,7 @@ def main() -> int:
     print(f"PDF собран: {out_path} (страниц: {count_pages(out_path)}, {out_path.stat().st_size // 1024} КБ)")
     if args.png_dir:
         render_png(out_path, Path(args.png_dir).expanduser().resolve())
-    print("Просмотрите каждую страницу перед отправкой пользователю (SKILL.md, шаг 12, п. 8).")
+    print("Просмотрите каждую страницу перед отправкой пользователю (SKILL.md, шаг 12).")
     return 0
 
 
