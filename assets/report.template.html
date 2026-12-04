@@ -274,7 +274,7 @@ figcaption { font:.8125rem/1.65 var(--sans); color:var(--muted); margin-top:8px;
     <figcaption class="tree-caption" id="tree-description">Сверху — родители, ниже — основной человек и его потомки. Двойная линия обозначает брак. Выберите родственника, чтобы перейти к основаниям связи.<span><Пояснить существенную неопределённость, отсутствие второй родительской связи и другие ограничения схемы></span></figcaption>
   </figure>
 </header>
-<nav class="report-nav" aria-label="Разделы отчёта"><a href="#findings">Главное</a><a href="#family-connections">Родственные связи</a><a href="#chronology">Хронология</a><a href="#sources">Источники</a></nav>
+<nav class="report-nav" aria-label="Разделы отчёта"><a href="#findings">Главное</a><a href="#family-connections">Родственные связи</a><a href="#chronology">Хронология</a><a href="#sources">Источники</a><a href="#appendix">Приложения</a></nav>
 <main id="report-content">
 <!-- ГЛАВНОЕ: ответы на вопросы пользователя, главные находки и то, что пока не подтвердилось. -->
 <div class="lead" id="findings">
@@ -445,6 +445,24 @@ figcaption { font:.8125rem/1.65 var(--sans); color:var(--muted); margin-top:8px;
   <li id="source-1"><Документ, дата. Архив, фонд, опись, дело.> <a href="<URL>"><домен></a></li>
 </ol>
 <p class="small"><Какие выводы могут измениться и от каких находок. Что не собиралось о живых людях.></p>
+
+<!-- ПРИЛОЖЕНИЯ (по умолчанию, если найдены документы): по одному на документ или связанную группу. Изображение —
+     если условия источника позволяют копию (встроить в HTML); шифр и ссылка; расшифровка с исходным написанием,
+     неуверенное — [предположительно: …]. Без образа — текст описания. В тексте отчёта: <a href="#appendix-1">прил. 1</a>. -->
+<h2 id="appendix" class="pb">Приложения: найденные документы</h2>
+<div id="appendix-1">
+<h3>Приложение 1. <Документ, дата></h3>
+<figure class="docfig">
+  <img src="<document-scan.jpg>" alt="<Что видно на изображении>">
+  <figcaption><Архив, фонд, опись, дело, лист или кадр; где просмотрено.> <a href="#source-1">[1]</a></figcaption>
+</figure>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Расшифровка документа"><table>
+  <thead><tr><th scope="col">Графа</th><th scope="col">Как написано</th><th scope="col">Пояснение</th></tr></thead>
+  <tbody>
+    <tr><td><графа></td><td><как в документе></td><td><современная форма; [предположительно: …]></td></tr>
+  </tbody>
+</table></div>
+</div>
 
 
 </main>
