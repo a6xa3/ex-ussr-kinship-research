@@ -70,6 +70,8 @@ a.person-card:hover { background:var(--accent-soft); }
 .spouse-group::before { content:""; position:absolute; top:50%; left:calc(50% - var(--tree-gap)/2); width:var(--tree-gap); height:4px; border-top:1px solid var(--accent); border-bottom:1px solid var(--accent); }
 .tree-connectors { position:relative; width:100%; height:24px; color:var(--accent); }
 .tree-connectors::before { content:""; position:absolute; top:0; bottom:0; left:calc(25% - var(--tree-gap)/4); border-left:1px solid currentColor; }
+/* Line under column 2: a parent of the column-2 person, e.g. the mother's father above the mother. */
+.column-2-line { position:absolute; top:0; bottom:0; left:calc(75% + var(--tree-gap)/4); border-left:1px solid currentColor; }
 .mother-branch { position:absolute; top:0; left:calc(25% - var(--tree-gap)/4); width:calc(50% + var(--tree-gap)/2); height:10px; border-right:1px solid currentColor; border-bottom:1px solid currentColor; }
 .child-row .person-card { grid-column:1; }
 .tree-caption { font:.75rem/1.65 var(--sans); color:var(--muted); margin-top:14px; }
@@ -79,7 +81,7 @@ a.person-card:hover { background:var(--accent-soft); }
 .report-nav a:hover { text-decoration:underline; }
 main { max-width:900px; padding:36px 52px 44px; margin:0 auto; }
 h2 { margin:44px 0 18px; padding:14px 0 0; border-top:1px solid var(--ink); color:var(--ink); font:400 clamp(1.625rem,3vw,2rem)/1.3 var(--serif); letter-spacing:-.025em; break-after:avoid; text-wrap:balance; }
-h3 { margin:28px 0 14px; color:var(--accent); font:600 .875rem/1.5 var(--sans); letter-spacing:.04em; }
+h3 { margin:28px 0 14px; color:var(--accent); font:600 .875rem/1.5 var(--sans); letter-spacing:.04em; break-after:avoid; }
 p { margin:0 0 18px; }
 p,li,td { overflow-wrap:break-word; }
 main>p { max-width:72ch; }
@@ -190,6 +192,7 @@ html :lang(ar), html :lang(he), html :lang(yi), html :lang(ka), html :lang(hy) {
 .report-note { grid-column:1/-1; color:var(--muted); font:.8125rem/1.65 var(--sans); }
 .tree-connectors.uncertain::before { border-left-style:dashed; }
 .mother-branch.uncertain { border-right-style:dashed; border-bottom-style:dashed; }
+.column-2-line.uncertain { border-left-style:dashed; }
 .spouse-group.uncertain::before { border-top-style:dashed; border-bottom-style:dashed; }
 .photos { display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start; }
 .photos figure { margin:0; }
@@ -224,6 +227,8 @@ figcaption { font:.8125rem/1.65 var(--sans); color:var(--muted); margin-top:8px;
        Общие дети не доказывают брак родителей; брак основного человека не доказывает родительство супруга.
        Если известен один родитель, поставить его узел в первый столбец и удалить mother-branch,
        оставив только вертикальный tree-connectors.
+       Если над обоими родителями показаны их родители (отец отца над первым столбцом, отец матери над вторым),
+       добавить в соединитель между этими рядами <span class="column-2-line"></span> — линию под вторым столбцом.
        Гипотезы подписать прямо; соединитель можно пометить uncertain (пунктир).
        Для более широкой семьи адаптировать строки и линии, сохраняя текстовое описание.
        Если известен только один человек, оставить один узел без линий; это не задерживает отчёт. -->
