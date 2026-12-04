@@ -254,8 +254,11 @@ def render_png(pdf_path: Path, png_dir: Path) -> None:
         print(
             "pypdfium2 или pillow не установлены (python -m pip install --user pypdfium2 pillow): "
             "страницы не отрисованы. Просмотрите PDF другим способом "
-            "(встроенный просмотр PDF агента, pdftoppm, системный просмотрщик)."
+            "(встроенный просмотр PDF агента, pdftoppm, системный просмотрщик; "
+            "в Windows — системный API Windows.Data.Pdf из powershell.exe)."
         )
+        if sys.flags.isolated:
+            print("Скрипт запущен с -I: пакеты, поставленные с --user, в этом режиме не видны. Запустите без -I.")
         return
     png_dir.mkdir(parents=True, exist_ok=True)
     pdf = pdfium.PdfDocument(str(pdf_path))
