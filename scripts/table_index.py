@@ -30,7 +30,13 @@ MAX_LOGICAL_TEXT = 16 * 1024 * 1024
 
 
 def read_payload(path: Path) -> bytes:
-    descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+    try:
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+    except PermissionError:
+        # Windows refuses to open a directory with EACCES instead of letting fstat see it
+        if os.path.isdir(path):
+            raise ValueError("источник должен быть обычным файлом") from None
+        raise
     try:
         if not stat.S_ISREG(os.fstat(descriptor).st_mode):
             raise ValueError("источник должен быть обычным файлом")

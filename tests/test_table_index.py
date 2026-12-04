@@ -2,6 +2,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -83,7 +84,8 @@ class TableIndexTests(unittest.TestCase):
     def test_private_output_and_existing_symlinks(self):
         output = self.path.with_suffix(".json")
         table_index.write_new_result(output, b'{"ok":true}\n')
-        self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+        if os.name == "posix":  # Windows has no POSIX permission bits
+            self.assertEqual(output.stat().st_mode & 0o777, 0o600)
         self.assertEqual(list(output.parent.glob(".table-*")), [])
         dangling = output.parent / "dangling.json"
         target = output.parent / "absent.json"
