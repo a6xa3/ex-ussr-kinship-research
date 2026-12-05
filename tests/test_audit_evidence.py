@@ -564,6 +564,53 @@ class AuditCase(unittest.TestCase):
         for locator in ("C://scans/page.bin", r"C:\scans\page.bin", "scan:page.bin"):
             self.assertEqual(checksum_target({"source_url_or_path": locator}), locator)
 
+    def test_verify_local_files_handles_semicolon_locators_notes_and_multi_side_scans(self):
+        sources = self.case / "sources"
+        photos = self.case / "photos"
+        sources.mkdir(exist_ok=True)
+        photos.mkdir(exist_ok=True)
+        snap = sources / "A-0001-note.txt"; snap.write_bytes(b"note text")
+        photo = photos / "01_portrait.png"; photo.write_bytes(b"png bytes")
+        front = sources / "A-0003-front.png"; front.write_bytes(b"front scan")
+        back = sources / "A-0003-back.png"; back.write_bytes(b"back scan")
+        h_snap = hashlib.sha256(snap.read_bytes()).hexdigest()
+        h_photo = hashlib.sha256(photo.read_bytes()).hexdigest()
+        h_front = hashlib.sha256(front.read_bytes()).hexdigest()
+        h_back = hashlib.sha256(back.read_bytes()).hexdigest()
+
+        self.append(
+            "artifact-register.csv",
+            ARTIFACT.format(id="A-0001", group="G1", claims=""),
+            ARTIFACT.format(id="A-0002", group="G2", claims=""),
+            ARTIFACT.format(id="A-0003", group="G3", claims=""),
+        )
+        self.update_row(
+            "artifact-register.csv", "A-0001",
+            source_url_or_path="https://example.org/article",
+            access_notes="Снимок текста: sources/A-0001-note.txt",
+            sha256=h_snap,
+        )
+        self.update_row(
+            "artifact-register.csv", "A-0002",
+            source_url_or_path="photos/01_portrait.png; https://example.org/file; первоисточник https://example.org/src",
+            sha256=h_photo,
+        )
+        self.update_row(
+            "artifact-register.csv", "A-0003",
+            source_url_or_path="https://example.org/card; sources/A-0003-front.png; sources/A-0003-back.png",
+            sha256=f"{h_front} (лицо); {h_back} (оборот)",
+        )
+        checked = self.audit("--verify-local-files")
+        self.assertEqual(checked["errors"], [])
+        self.assertEqual(checked["warnings"], [])
+        self.assertEqual(checked["summary"]["local_files"]["matched"], 4)
+
+        back.write_bytes(b"corrupted back scan")
+        mismatch = self.audit("--verify-local-files")
+        self.assertEqual(mismatch["summary"]["local_files"]["matched"], 3)
+        self.assertEqual(mismatch["summary"]["local_files"]["mismatched"], 1)
+        self.assertTrue(any("A-0003-back.png" in e for e in mismatch["errors"]))
+
     def test_registered_snapshot_and_copy_are_verified_against_their_own_bytes(self):
         copy = self.case / "copy.bin"; copy.write_bytes(b"synthetic copy")
         payload = {"source": "manual", "source_or_domain": "synthetic", "query": "synthetic", "items": [

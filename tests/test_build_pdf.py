@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.build_pdf import inspect_html
+from scripts.build_pdf import find_chrome, inspect_html
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "build_pdf.py"
 PROSE = (
@@ -49,6 +49,26 @@ class PdfPreflight(unittest.TestCase):
                 self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0)
                 report.write_text("<script>forbidden()</script>", encoding="utf-8")
                 self.assertEqual(subprocess.run(command, capture_output=True).returncode, 1)
+
+    @unittest.skipUnless(find_chrome(None), "headless Chrome/Edge not installed")
+    def test_png_dir_renders_pages_including_windows_fallback(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            report = root / "report.html"
+            out_pdf = root / "report.pdf"
+            png_dir = root / "pages"
+            report.write_text(f"<!doctype html><html><body><p>{PROSE}</p></body></html>", encoding="utf-8")
+            proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "--html", str(report), "--out", str(out_pdf), "--png-dir", str(png_dir)],
+                capture_output=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertTrue(out_pdf.is_file())
+            if sys.platform == "win32":
+                page1 = png_dir / "page1.png"
+                self.assertTrue(page1.is_file(), proc.stdout)
+                self.assertTrue(page1.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
 
 
 if __name__ == "__main__":

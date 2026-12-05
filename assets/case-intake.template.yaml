@@ -44,8 +44,7 @@ prior_family_research:
 input_materials: []
 
 privacy:
-  redact_living_people_in_shared_report: true  # только для версии, которую передают посторонним или публикуют; отчёт для самой семьи — полный
-  exclude_current_contacts_and_addresses: true
+  redact_living_people_in_shared_report: false  # включать только при подготовке отдельной обезличенной версии для передачи посторонним или публикации; основной отчёт всегда полный
   sensitive_topics: []
 
 known_constraints: []
