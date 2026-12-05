@@ -133,7 +133,7 @@ tests/                           unit tests (python3 -m unittest discover -s tes
 
 ## Responsible use
 
-- **Family history, not surveillance.** The skill refuses to look up current addresses, phones or accounts of living people, and it minimizes their data in reports.
+- **Open sources only, no leaked databases.** The skill searches and records all relevant open/public data in full (redacting living people only if you explicitly ask for an external shareable version), while strictly refusing leaked or stolen databases.
 - **Access checks.** The agent may try an actual CAPTCHA once through normal controls in its internal browser when supported and allowed. If user action is needed, it opens the relevant tab when possible and provides the URL and required action; sign-ins are done by the user. No external solvers, protection bypass, paywall, geo-block or rate-limit evasion, or leaked databases. See [browser guidance](references/browser-and-captcha.md).
 - **No uploads of your documents or DNA data** to third-party services without your explicit consent.
 - **Sensitive findings** (deportation, repression, adoption, DNA surprises) are reported neutrally and only as far as the question requires.

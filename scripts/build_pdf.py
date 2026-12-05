@@ -246,11 +246,76 @@ def count_pages(pdf_path: Path) -> int:
     return len(re.findall(rb"/Type\s*/Page\b", pdf_path.read_bytes()))
 
 
+WINRT_PDF_SCRIPT = r"""
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$null = [Windows.Data.Pdf.PdfDocument, Windows.Data.Pdf, ContentType=WindowsRuntime]
+$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType=WindowsRuntime]
+$null = [Windows.Storage.Streams.InMemoryRandomAccessStream, Windows.Storage.Streams, ContentType=WindowsRuntime]
+$methods = [System.WindowsRuntimeSystemExtensions].GetMethods()
+$asTaskGeneric = ($methods | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+$asTaskAction = ($methods | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' })[0]
+function Await($op, [Type]$t) { $asTaskGeneric.MakeGenericMethod($t).Invoke($null, @($op)).GetAwaiter().GetResult() }
+function AwaitAction($op) { $asTaskAction.Invoke($null, @($op)).GetAwaiter().GetResult() }
+New-Item -ItemType Directory -Force -Path $env:BUILD_PDF_OUTDIR | Out-Null
+$file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($env:BUILD_PDF_INPUT)) ([Windows.Storage.StorageFile])
+$pdf = Await ([Windows.Data.Pdf.PdfDocument]::LoadFromFileAsync($file)) ([Windows.Data.Pdf.PdfDocument])
+for ($i = 0; $i -lt $pdf.PageCount; $i++) {
+    $page = $pdf.GetPage([uint32]$i)
+    $stream = New-Object Windows.Storage.Streams.InMemoryRandomAccessStream
+    $opts = New-Object Windows.Data.Pdf.PdfPageRenderOptions
+    $opts.DestinationWidth = [uint32]([Math]::Max(1, [Math]::Round($page.Size.Width * 1.3)))
+    AwaitAction ($page.RenderToStreamAsync($stream, $opts))
+    $readStream = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($stream)
+    $outFile = [System.IO.File]::Create((Join-Path $env:BUILD_PDF_OUTDIR ("page" + ($i + 1) + ".png")))
+    $readStream.CopyTo($outFile)
+    $outFile.Close()
+    $readStream.Close()
+    $stream.Dispose()
+    $page.Dispose()
+}
+Write-Output $pdf.PageCount
+"""
+
+
+def render_png_windows(pdf_path: Path, png_dir: Path) -> int | None:
+    """Fallback PNG renderer on Windows using built-in Windows.Data.Pdf WinRT API."""
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    if not powershell:
+        return None
+    env = os.environ.copy()
+    env["BUILD_PDF_INPUT"] = str(pdf_path)
+    env["BUILD_PDF_OUTDIR"] = str(png_dir)
+    try:
+        proc = subprocess.run(
+            [powershell, "-NoProfile", "-NonInteractive", "-Command", WINRT_PDF_SCRIPT],
+            env=env,
+            capture_output=True,
+            timeout=180,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode != 0:
+        return None
+    lines = [line.strip() for line in proc.stdout.decode("utf-8", "replace").splitlines() if line.strip().isdigit()]
+    if not lines:
+        return None
+    rendered = int(lines[-1])
+    if rendered > 0 and (png_dir / "page1.png").is_file():
+        return rendered
+    return None
+
+
 def render_png(pdf_path: Path, png_dir: Path) -> None:
     try:
         import pypdfium2 as pdfium  # type: ignore
         import PIL  # type: ignore  # noqa: F401  # to_pil() below needs Pillow
     except ImportError:
+        if sys.platform == "win32":
+            rendered = render_png_windows(pdf_path, png_dir)
+            if rendered is not None:
+                print(f"Страницы отрисованы (Windows.Data.Pdf): {png_dir} ({rendered} шт.)")
+                return
         print(
             "pypdfium2 или pillow не установлены (python -m pip install --user pypdfium2 pillow): "
             "страницы не отрисованы. Просмотрите PDF другим способом "

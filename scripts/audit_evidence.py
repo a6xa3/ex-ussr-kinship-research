@@ -408,32 +408,59 @@ def audit_report(
     return errors, markers
 
 
-def checksum_target(row: dict[str, str]) -> str:
-    """Locate the bytes described by sha256, including older register_search snapshots."""
-    local = row.get("local_path", "")
-    if not local:
-        locator = row.get("source_url_or_path", "")
-        first, separator, second = locator.partition(" ; ")
-        # Some registers keep both locators as "URL ; path" in one column.
-        local = second if separator and is_url_locator(first) else locator
-    if is_url_locator(local):
-        local = ""
+NOTES_PATH_RE = re.compile(r"(?<![\w/\\.-])((?:sources|photos|appendix)[/\\][\w./\\-]+\.[A-Za-z0-9]{2,5})")
+DIGEST_PART_RE = re.compile(r"^([a-fA-F0-9]{64})(?:\s*\([^;]*\))?$")
+
+
+def _extract_local_parts(value: str) -> list[str]:
+    if not value:
+        return []
+    parts = [part.strip() for part in re.split(r"\s*;\s+", value) if part.strip()]
+    return [part for part in parts if not is_url_locator(part) and not URL_START_RE.search(part)]
+
+
+def checksum_targets(row: dict[str, str]) -> list[str]:
+    """Locate one or more local files described by sha256, including register_search snapshots."""
+    locals_found = _extract_local_parts(row.get("local_path", ""))
+    if not locals_found:
+        locals_found = _extract_local_parts(row.get("source_url_or_path", ""))
+    primary_local = locals_found[0] if locals_found else ""
 
     source, has_snapshot, metadata = row.get("access_notes", "").partition("; snapshot=")
     if source.startswith("source_key=") and has_snapshot:
         snapshot, marker, target = metadata.partition("; sha256_of=")
         if not marker:
             if "; local_copy_hash=unavailable" in metadata:
-                return local
+                return [primary_local] if primary_local else []
             # Older register_search always hashed the generated snapshot.
-            return snapshot.partition("; ")[0]
-        if local and (target == local or target.startswith(local + "; ")):
-            return local
+            snap = snapshot.partition("; ")[0]
+            return [snap] if snap else []
+        if primary_local and (target == primary_local or target.startswith(primary_local + "; ")):
+            return [primary_local]
         if target.partition("; ")[0] == "snapshot":
-            return snapshot.partition("; ")[0]
+            snap = snapshot.partition("; ")[0]
+            return [snap] if snap else []
         # An explicit hash referent must not silently fall back to another copy.
-        return target
-    return local
+        return [target] if target else []
+
+    if locals_found:
+        return locals_found
+
+    notes_paths: list[str] = []
+    for match in NOTES_PATH_RE.finditer(row.get("access_notes", "")):
+        candidate = match.group(1)
+        if candidate not in notes_paths:
+            notes_paths.append(candidate)
+    if notes_paths:
+        digest_count = max(1, len([p for p in row.get("sha256", "").split(";") if p.strip()]))
+        return notes_paths[:digest_count]
+    return []
+
+
+def checksum_target(row: dict[str, str]) -> str:
+    """Locate the primary file described by sha256 (backward-compatible single-path helper)."""
+    targets = checksum_targets(row)
+    return targets[0] if targets else ""
 
 
 def verify_local_files(case_dir: Path, artifacts: list[dict[str, str]],
@@ -441,29 +468,41 @@ def verify_local_files(case_dir: Path, artifacts: list[dict[str, str]],
     counts = dict(matched=0, mismatched=0, unavailable=0, skipped=0)
     for row in artifacts:
         expected = row.get("sha256", "")
-        target = checksum_target(row)
-        if not expected or not target or is_url_locator(target):
+        targets = [t for t in checksum_targets(row) if t and not is_url_locator(t)]
+        if not expected or not targets:
             counts["skipped"] += 1
             continue
-        label = f"{row.get('artifact_id') or '<без ID>'} ({target})"
-        if not re.fullmatch(r"[a-fA-F0-9]{64}", expected):
-            warnings.append(f"{label}: некорректный SHA-256 в реестре")
+        artifact_label = row.get("artifact_id") or "<без ID>"
+        raw_digests = [part.strip() for part in expected.split(";") if part.strip()]
+        if len(raw_digests) != len(targets):
+            warnings.append(
+                f"{artifact_label} ({'; '.join(targets)}): число локальных файлов ({len(targets)}) "
+                f"не совпадает с числом SHA-256 ({len(raw_digests)}) в реестре"
+            )
             counts["skipped"] += 1
             continue
-        try:
-            path = case_dir / Path(target).expanduser()
-            actual = sha256_file(path) if path.is_file() else None
-        except (OSError, RuntimeError, ValueError):
-            actual = None
-        if actual is None:
-            warnings.append(f"{label}: файл недоступен для проверки SHA-256")
-            counts["unavailable"] += 1
-            continue
-        if actual != expected.lower():
-            errors.append(f"{label}: SHA-256 файла отличается от записанного в реестре")
-            counts["mismatched"] += 1
-        else:
-            counts["matched"] += 1
+        for target, raw_digest in zip(targets, raw_digests):
+            label = f"{artifact_label} ({target})"
+            digest_match = DIGEST_PART_RE.fullmatch(raw_digest)
+            if not digest_match:
+                warnings.append(f"{label}: некорректный SHA-256 в реестре")
+                counts["skipped"] += 1
+                continue
+            hex_digest = digest_match.group(1).lower()
+            try:
+                path = case_dir / Path(target).expanduser()
+                actual = sha256_file(path) if path.is_file() else None
+            except (OSError, RuntimeError, ValueError):
+                actual = None
+            if actual is None:
+                warnings.append(f"{label}: файл недоступен для проверки SHA-256")
+                counts["unavailable"] += 1
+                continue
+            if actual != hex_digest:
+                errors.append(f"{label}: SHA-256 файла отличается от записанного в реестре")
+                counts["mismatched"] += 1
+            else:
+                counts["matched"] += 1
     return counts
 
 
