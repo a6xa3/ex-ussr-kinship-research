@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "gedcomx"
@@ -31,6 +32,9 @@ def fixture(name):
 
 class Folder(unittest.TestCase):
     def setUp(self):
+        lang = patch.dict(os.environ, {"KINSHIP_LANG": "en"})
+        lang.start()
+        self.addCleanup(lang.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.folder = Path(self.tmp.name)

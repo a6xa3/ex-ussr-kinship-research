@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
@@ -31,6 +32,9 @@ def row(url, name="Anna Example", **extra):
 
 class FragmentErrors(unittest.TestCase):
     def setUp(self):
+        lang = patch.dict(os.environ, {"KINSHIP_LANG": "en"})
+        lang.start()
+        self.addCleanup(lang.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.folder = Path(self.tmp.name)
