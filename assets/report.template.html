@@ -195,7 +195,8 @@ html :lang(ar), html :lang(he), html :lang(yi), html :lang(ka), html :lang(hy) {
 /* Две отдельные вертикали: карточки линий в шапке над бабушкой и дедушкой (SKILL.md, шаг 12). */
 .tree-connectors.twin::after { content:""; position:absolute; top:0; bottom:0; inset-inline-start:calc(75% + var(--tree-gap)/4); border-inline-start:1px solid currentColor; }
 .tree-connectors.twin.uncertain-2::after { border-inline-start-style:dashed; }
-@media print { .family-tree.line-tree { break-inside:avoid; margin-bottom:18pt; } }
+@media print { .family-tree.line-tree { break-inside:avoid; margin-bottom:18pt; } .keep { break-inside:avoid; } }
+/* .keep: заголовок, вводный абзац и короткая таблица переносятся вместе; только для таблицы не длиннее листа (SKILL.md, шаг 12). */
 .mother-branch.uncertain { border-inline-end-style:dashed; border-bottom-style:dashed; }
 .column-2-line.uncertain { border-left-style:dashed; }
 .spouse-group.uncertain::before { border-top-style:dashed; border-bottom-style:dashed; }
