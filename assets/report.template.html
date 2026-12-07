@@ -192,6 +192,10 @@ bdi { unicode-bidi:isolate; }
 html :lang(ar), html :lang(he), html :lang(yi), html :lang(ka), html :lang(hy) { letter-spacing:normal; }
 .report-note { grid-column:1/-1; color:var(--muted); font:.8125rem/1.65 var(--sans); }
 .tree-connectors.uncertain::before { border-inline-start-style:dashed; }
+/* Две отдельные вертикали: карточки линий в шапке над бабушкой и дедушкой (SKILL.md, шаг 12). */
+.tree-connectors.twin::after { content:""; position:absolute; top:0; bottom:0; inset-inline-start:calc(75% + var(--tree-gap)/4); border-inline-start:1px solid currentColor; }
+.tree-connectors.twin.uncertain-2::after { border-inline-start-style:dashed; }
+@media print { .family-tree.line-tree { break-inside:avoid; margin-bottom:18pt; } }
 .mother-branch.uncertain { border-inline-end-style:dashed; border-bottom-style:dashed; }
 .column-2-line.uncertain { border-left-style:dashed; }
 .spouse-group.uncertain::before { border-top-style:dashed; border-bottom-style:dashed; }
@@ -280,7 +284,7 @@ figcaption { font:.8125rem/1.65 var(--sans); color:var(--muted); margin-top:8px;
 <!-- Answer the user's questions. Include major findings and what remains unconfirmed. -->
 <div class="lead" id="findings">
   <h2>&lt;Key findings&gt;</h2>
-  <!-- Если исследованы линии матери и отца, каждой линии — своя страница (SKILL.md, шаг 12): <h2 class="pb">Линия …</h2>, древо линии, главное, связи, люди, хронология, несостыковки. -->
+  <!-- Если исследованы линии матери и отца, каждой линии — своя страница (SKILL.md, шаг 12): <h2 class="pb">Линия …</h2>, сразу <figure class="family-tree line-tree">, затем вводный абзац, главное, связи, люди, хронология, несостыковки; общая часть после линий — с <h2 class="pb">. В древе шапки верхний ряд — карточки линий со ссылками, под ним <div class="tree-connectors twin"> (uncertain-2 — пунктир справа). -->
   <ul>
     <li><b>&lt;Short conclusion.&gt;</b> &lt;Explain in one or two sentences.&gt; <span class="tag ok">&lt;Corroborated&gt;</span></li>
     <li><b>&lt;Finding.&gt;</b> &lt;Explanation.&gt; <span class="tag maybe">&lt;Possible&gt;</span></li>
