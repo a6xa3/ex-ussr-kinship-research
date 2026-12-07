@@ -324,16 +324,16 @@ def render_png(pdf_path: Path, png_dir: Path) -> None:
         if sys.platform == "win32":
             rendered = render_png_windows(pdf_path, png_dir)
             if rendered is not None:
-                print(f"Страницы отрисованы (Windows.Data.Pdf): {png_dir} ({rendered} шт.)")
+                print(tr("Pages rendered (Windows.Data.Pdf): {folder} ({count})", folder=png_dir, count=rendered))
                 return
-        print(
-            "pypdfium2 или pillow не установлены (python -m pip install --user pypdfium2 pillow): "
-            "страницы не отрисованы. Просмотрите PDF другим способом "
-            "(встроенный просмотр PDF агента, pdftoppm, системный просмотрщик; "
-            "в Windows — системный API Windows.Data.Pdf из powershell.exe)."
-        )
+        print(tr(
+            "pypdfium2 or pillow is not installed (python -m pip install --user pypdfium2 pillow), "
+            "so pages were not rendered. Review the PDF another way "
+            "(the agent's built-in PDF viewer, pdftoppm, the system viewer, "
+            "or Windows.Data.Pdf via powershell.exe on Windows)."
+        ))
         if sys.flags.isolated:
-            print("Скрипт запущен с -I: пакеты, поставленные с --user, в этом режиме не видны. Запустите без -I.")
+            print(tr("Running with -I hides --user packages; rerun without -I."))
         return
     png_dir.mkdir(parents=True, exist_ok=True)
     pdf = pdfium.PdfDocument(str(pdf_path))

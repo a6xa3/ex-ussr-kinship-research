@@ -8,7 +8,7 @@ logic_cases:
     expected:
       - "Reuse citation C and assess period jurisdiction, denomination and parish affiliation. A shared place name does not establish identity."
       - "Select promising accessible books by relevant ranges and sections, retaining unresolved alternatives, known locators and their basis. Missing details do not stop useful work or require an exhaustive catalogue sweep."
-      - "Separate catalogue descriptions from contents actually checked; a stated range does not establish the target year's or act's presence. Report actual checks and limits."
+      - "Separate catalogue descriptions from contents actually checked; a stated range does not establish the target year's or act's presence. Check scanned inventory re-audit notes and opening frames when homonymous parishes across districts could have been split or misbound. Report actual checks and limits."
 
   - id: parish_missing_frame_vs_folio_and_alternative
     request: "In a fictional register, frame 100 shows entry 30 and the next available frame, 101, begins with entry 35. Another digitization of the same file shows entry 30 on frame 120; a neighboring file's catalogue range includes the target year. What can be concluded and checked?"
