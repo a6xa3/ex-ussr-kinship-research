@@ -56,32 +56,63 @@ def encode(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True)
 
 
+def is_text(value):
+    """Необязательное текстовое поле: строка или пусто (null)."""
+    return value is None or isinstance(value, str)
+
+
+def is_record_id(value):
+    return isinstance(value, (str, int)) and not isinstance(value, bool) and str(value).strip() != ""
+
+
+def fs_link(record, people):
+    """Public link of a FamilySearch candidate: the page seen, the principal's record ARK, or the whole record."""
+    principals = [person for person in people.values() if person.get("principal")]
+    ark = (principals[0].get("ark") or "") if len(principals) == 1 else ""
+    if record.get("browser_url"):
+        return record["browser_url"]
+    if ark.startswith("https://www.familysearch.org/"):
+        return ark
+    if ark and not urllib.parse.urlsplit(ark).scheme:
+        return "https://www.familysearch.org/ark:/61903/1:1:" + urllib.parse.quote(ark, safe="")
+    if (record.get("record_ark") or "").startswith("1:2:"):
+        return "https://www.familysearch.org/ark:/61903/" + urllib.parse.quote(record["record_ark"], safe=":")
+    return ""  # No public locator observed; retain the local source snapshot.
+
+
 def fs_items(data):
     candidates = data.get("candidates")
     if not isinstance(candidates, list):
         raise SourceError("Передайте результат локального анализа фрагментов FamilySearch.")
-    for candidate in candidates:
+    for number, candidate in enumerate(candidates, 1):
+        if not isinstance(candidate, dict):
+            raise SourceError(f"FamilySearch: кандидат {number} должен быть объектом.")
         record, rid = candidate.get("record"), candidate.get("rid")
-        if not rid or not isinstance(record, dict) or not isinstance(record.get("persons"), dict) or not record["persons"]:
-            raise SourceError("Некорректный кандидат FamilySearch.")
+        if not is_record_id(rid) or not isinstance(record, dict) or not isinstance(record.get("persons"), dict) or not record["persons"]:
+            raise SourceError(f"Некорректный кандидат FamilySearch {number}: нужны rid и непустой record.persons.")
         people = record["persons"]
-        principal = next((pid for pid, person in people.items() if person.get("principal")), next(iter(people)))
-        ark = people[principal].get("ark", "")
-        if record.get("browser_url"):
-            url = record["browser_url"]
-        elif ark.startswith("https://www.familysearch.org/"):
-            url = ark
-        elif ark and not urllib.parse.urlsplit(ark).scheme:
-            url = "https://www.familysearch.org/ark:/61903/1:1:" + urllib.parse.quote(ark, safe="")
-        else:
-            url = ""  # No public locator observed; retain the local source snapshot.
+        if not all(isinstance(person, dict) for person in people.values()):
+            raise SourceError(f"FamilySearch: у кандидата {number} каждое лицо в record.persons должно быть объектом.")
+        for person in people.values():
+            names = person.get("names")
+            if (not is_text(person.get("name")) or not is_text(person.get("ark"))
+                    or not (names is None or isinstance(names, list) and all(isinstance(name, str) for name in names))):
+                raise SourceError(f"FamilySearch: у кандидата {number} поля name, names и ark лица должны быть строками.")
+        if not all(is_text(record.get(field)) for field in ("browser_url", "captured_at", "identifier_kind", "record_ark")):
+            raise SourceError(f"FamilySearch: у кандидата {number} поля browser_url, captured_at, identifier_kind "
+                              "и record_ark должны быть строками.")
+        if not isinstance(candidate.get("locations", []), list):
+            raise SourceError(f"FamilySearch: у кандидата {number} поле locations должно быть списком.")
         locations = candidate.get("locations", [])
-        reference = {"RID": rid if record.get("identifier_kind") != "local-browser-observation" else "",
-                     "local_observation_id": rid if record.get("identifier_kind") == "local-browser-observation" else "",
-                     "locations": locations}
+        local = (record.get("identifier_kind") or "").startswith("local-")
+        reference = {"RID": "" if local else rid, "local_observation_id": rid if local else "", "locations": locations}
+        if record.get("record_ark"):
+            # Shared by every person of one record; separate from their own 1:1 ARKs.
+            reference["record_ark"] = record["record_ark"]
+        url = fs_link(record, people)
         names = list(dict.fromkeys(name for person in people.values() for name in (person.get("names") or [person.get("name", "")]) if name))
         yield {"id": str(rid), "snapshot": record, "locations": locations,
-               "captured_at": record.get("captured_at", ""), "source_title": "FamilySearch — индекс записи " + str(rid),
+               "captured_at": record.get("captured_at") or "", "source_title": "FamilySearch — индекс записи " + str(rid),
                "source_url_or_path": url, "repository_or_archive": "FamilySearch; архив оригинала уточнить",
                "archival_reference": encode(reference),
                "names_as_written": "; ".join(names),
@@ -96,16 +127,18 @@ GWAR_CARD_PAGES = ("chelovek_donesenie", "chelovek_gospital", "chelovek_plen")
 def gwar_items(data):
     if not isinstance(data.get("hits"), list):
         raise SourceError("Для GWAR передайте результат search или volost.")
-    for hit in data["hits"]:
-        if not isinstance(hit, dict) or not hit.get("_id") or not isinstance(hit.get("_source"), dict):
-            raise SourceError("Некорректная карточка GWAR.")
+    if not is_text(data.get("captured_at")):
+        raise SourceError("captured_at должен быть строкой.")
+    for number, hit in enumerate(data["hits"], 1):
+        if not isinstance(hit, dict) or not is_record_id(hit.get("_id")) or not isinstance(hit.get("_source"), dict):
+            raise SourceError(f"Некорректная карточка GWAR {number}: нужны объект с _id и _source.")
         source = hit["_source"]
         identity = "|".join(str(hit.get(field, "")) for field in ("_index", "_type", "_id"))
         name = " ".join(str(source.get(field) or "") for field in ("last_name", "first_name", "middle_name")).strip()
         url = "https://gwar.mil.ru/heroes/"
         if hit.get("_type") in GWAR_CARD_PAGES and re.fullmatch(r"[0-9]+", str(hit["_id"])):
             url += f"{hit['_type']}{hit['_id']}/"
-        yield {"id": identity, "snapshot": hit, "captured_at": data.get("captured_at", ""),
+        yield {"id": identity, "snapshot": hit, "captured_at": data.get("captured_at") or "",
                "source_title": "GWAR — " + (name or str(hit["_id"])),
                "source_url_or_path": url, "repository_or_archive": "GWAR; архив оригинала уточнить",
                "archival_reference": encode({"card": identity, "documents_pages": source.get("documents_pages", {}),
@@ -159,7 +192,7 @@ def locator_values(item, snapshot, fields):
     explicit_url = (item.get("source_url") or "").strip()
     url = explicit_url or (combined if combined_is_url else "")
     local = (item.get("local_path") or "").strip() or (combined if not combined_is_url else "")
-    fallback = str(snapshot)  # Публичной ссылки нет — остаётся путь к снапшоту.
+    fallback = str(snapshot)  # Публичной ссылки нет — остаётся путь к снапшоту (от корня дела, если он внутри).
     values = {}
     if "source_url" in fields:
         values["source_url"] = url
@@ -210,12 +243,126 @@ def without_capture(value):
     return value
 
 
-def snapshot_key(source, identity, snapshot):
+def snapshot_content(source, snapshot):
+    """Content comparison for keys and interrupted registration recovery."""
     snapshot = without_capture(snapshot)
+    raw = snapshot.get("raw") if isinstance(snapshot, dict) else None
+    if source == "familysearch" and isinstance(raw, dict) and "gedcomx" in raw:
+        # Formatting alone changes the input bytes, not the observed JSON record.
+        snapshot = {key: value for key, value in snapshot.items() if key != "input_sha256"}
+    return snapshot
+
+
+def snapshot_key(source, identity, snapshot):
+    snapshot = snapshot_content(source, snapshot)
     if source == "gwar" and isinstance(snapshot, dict):
         # Search ranking varies between name and locality queries of the same card.
         snapshot = {key: value for key, value in snapshot.items() if key not in ("_score", "sort", "_explanation")}
     return fingerprint({"source": source, "id": identity, "snapshot": snapshot})
+
+
+def generated_fs_reference(previous, item):
+    """Recognize citations the registrar can enrich without changing manual references."""
+    try:
+        reference = json.loads(previous.get("archival_reference", ""))
+        incoming = json.loads(item["archival_reference"])
+    except (ValueError, TypeError):
+        return
+    keys = {"RID", "local_observation_id", "locations", "record_ark"}
+    if not isinstance(reference, dict) or set(reference) - keys:
+        return
+    if any(reference.get(key, "") != incoming.get(key, "") for key in ("RID", "local_observation_id", "record_ark")):
+        return
+    old_locations, new_locations = reference.get("locations"), item["locations"]
+    if not isinstance(old_locations, list) or not isinstance(new_locations, list):
+        return
+    if any(not isinstance(loc, dict) or (loc.get("image_url") is not None and not isinstance(loc["image_url"], str))
+           for loc in old_locations + new_locations):
+        return
+    if any(set(loc) - {"page_url", "image_url", "scope"} for loc in old_locations):
+        return
+    return reference
+
+
+def previous_fs_capture(artifacts, item):
+    record = item["snapshot"]
+    if record.get("identifier_kind") != "record-ark":
+        return None
+    raw = record.get("raw")
+    if not isinstance(raw, dict) or not isinstance(raw.get("browser_row"), dict):
+        return None
+    row_without_image = {k: v for k, v in raw["browser_row"].items() if k != "image_url"}
+    rid = encode(item["id"])
+    match = None
+    for previous in artifacts:
+        if rid not in previous.get("archival_reference", ""):
+            continue
+        reference = generated_fs_reference(previous, item)
+        if reference is None:
+            continue
+        images = {loc["image_url"] for loc in reference["locations"] if loc.get("image_url")}
+        if len(images | {loc["image_url"] for loc in item["locations"] if loc.get("image_url")}) > 1:
+            continue
+        # Older registers hashed the row exactly as captured, including a blank or absent locator.
+        prior_rows = [row_without_image]
+        prior_rows.extend({**row_without_image, "image_url": image} for image in (None, "", *images))
+        for prior_row in prior_rows:
+            prior_record = {**record, "raw": {**raw, "browser_row": prior_row}}
+            marker = "source_key=" + snapshot_key("familysearch", item["id"], prior_record)
+            if marker in previous.get("access_notes", ""):
+                if match is not None:
+                    return None  # An unqualified capture cannot select among different artifacts.
+                match = previous
+                break
+    return match
+
+
+def merge_fs_locations(previous, item):
+    reference = generated_fs_reference(previous, item)
+    if reference is None:
+        return
+    old_locations, new_locations = reference["locations"], item["locations"]
+    merged = list(old_locations)
+    for location in new_locations:
+        if location not in merged:
+            merged.append(location)
+    if merged != old_locations:
+        reference["locations"] = merged
+        previous["archival_reference"] = encode(reference)
+
+
+def same_record_note(source, artifacts, item):
+    """Name earlier artifacts of the same FamilySearch record without judging independence."""
+    record = item["snapshot"]
+    if source != "familysearch" or "record_ark" not in record:
+        return ""
+    record_ark = record.get("record_ark") or ""
+    arks = {person.get("ark") for person in record["persons"].values() if person.get("ark")}
+    same = []
+    for row in artifacts:
+        locator = row.get("source_url") or row.get("source_url_or_path") or ""
+        try:
+            parsed = urllib.parse.urlsplit(locator.partition(" ; ")[0])
+        except ValueError:
+            continue
+        if parsed.scheme != "https" or parsed.netloc not in ("www.familysearch.org", "familysearch.org"):
+            continue
+        try:
+            reference = json.loads(row.get("archival_reference", ""))
+        except ValueError:
+            continue  # A reference written by hand.
+        if not isinstance(reference, dict):
+            continue
+        prior_record = reference.get("record_ark") or ""
+        if record_ark and prior_record and record_ark != prior_record:
+            continue  # A conflicting whole-record identity cannot be rescued by a person match.
+        rid = reference.get("RID")
+        if (record_ark and reference.get("record_ark") == record_ark) or (isinstance(rid, str) and rid in arks):
+            same.append(row["artifact_id"])
+    if not same:
+        return ""
+    return (f" Shared FamilySearch record/person locator with {', '.join(same)};"
+            " assess source dependence from the document.")
 
 
 def register(case, input_path, goal):
@@ -253,7 +400,11 @@ def register(case, input_path, goal):
             key = snapshot_key(source, item["id"], item["snapshot"])
             marker = "source_key=" + key
             previous = existing_keys.get(key) or next((row for row in artifacts if marker in row.get("access_notes", "")), None)
+            if previous is None and source == "familysearch":
+                previous = previous_fs_capture(artifacts, item)
             if previous:
+                if source == "familysearch":
+                    merge_fs_locations(previous, item)
                 artifact_ids.append(previous["artifact_id"])
                 continue
             # Save the actual source payload, not just a surname-match excerpt.
@@ -267,14 +418,19 @@ def register(case, input_path, goal):
                 content = snapshot.read_bytes()
                 existing = json.loads(content)
                 if (existing.get("source_record_id") != item["id"]
-                        or without_capture(existing.get("record")) != without_capture(item["snapshot"])):
+                        or snapshot_content(source, existing.get("record")) != snapshot_content(source, item["snapshot"])):
                     raise SourceError("Сохранённый артефакт не соответствует исходной записи.")
             else:
                 atomic_bytes(snapshot, content)
             artifact_id = next_id(artifacts, "artifact_id", "A-")
             row = {field: "" for field in artifact_fields}
             row.update({key: value for key, value in item.items() if key in row})
-            locators = locator_values(item, snapshot, artifact_fields)
+            try:
+                # Путь от корня дела с прямыми слешами: дело переносимо между ОС.
+                snapshot_locator = snapshot.relative_to(case).as_posix()
+            except ValueError:
+                snapshot_locator = str(snapshot)
+            locators = locator_values(item, snapshot_locator, artifact_fields)
             local = locators.get("local_path", "")
             combined = locators.get("source_url_or_path", "")
             if not local and combined and not (item.get("source_url") or "").strip() and not is_url_locator(combined):
@@ -290,11 +446,12 @@ def register(case, input_path, goal):
                         "directness": "lead-only", "status": "lead-only",
                         "provenance_level": ("Ручная заметка; происхождение первоисточника не проверено"
                                              if source == "manual" else "источник индекса установлен; оригинал не проверен"),
-                        "access_notes": f"{marker}; snapshot={snapshot.relative_to(case)}{hash_note}",
+                        "access_notes": f"{marker}; snapshot={snapshot_locator}{hash_note}",
                         "sha256": digest,
                         "reliability_notes": "Совпадение — кандидат. Происхождение и группу исходного документа проверить по источнику."
                         + (" Локальная копия недоступна для хеширования; её sha256 не установлен, снимок заметки сохранён отдельно." if local and not digest else "")
-                        + (" Дата исходного получения неизвестна; captured_at — дата регистрации." if not item["captured_at"] else "")})
+                        + (" Дата исходного получения неизвестна; captured_at — дата регистрации." if not item["captured_at"] else "")
+                        + same_record_note(source, artifacts, item)})
             artifacts.append(row)
             existing_keys[key] = row
             artifact_ids.append(artifact_id)
@@ -335,7 +492,7 @@ def main(argv=None):
     try:
         output_json(register(args.case_dir, args.input, args.research_goal))
         return 0
-    except (SourceError, OSError, ValueError, TypeError, KeyError) as exc:
+    except (SourceError, OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
         print("Ошибка: " + (str(exc) if isinstance(exc, SourceError) else "Некорректный файл или ошибка локального ввода/вывода."), file=sys.stderr)
         return 1
 
