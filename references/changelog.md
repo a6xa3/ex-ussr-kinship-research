@@ -1,5 +1,38 @@
 # Release history
 
+## 1.69.0 — 2026-12-06
+
+- Import saved FamilySearch GEDCOM X records locally with source identifiers and provenance. Prefer structured place search for locality catalogues. ([#448](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/448), [#434](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/issues/434), [#453](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/issues/453))
+- Use existing records and indexed roles to pursue unknown parent links. Search flat local JSON indexes with field matches and source row locators. ([#451](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/451))
+- Distinguish census descriptions from land-assessment sheets, improve parish-book discovery and document gaps in digitized copies. Add an optional numbered-frame audit and regional local-history search guidance. ([#449](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/449), [#452](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/452), [#450](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/issues/450))
+- Add an informational complexity summary for changed Python functions and leave the test result independent. ([#447](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/447), [#441](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/issues/441))
+
+## 1.68.0 — 2026-12-05
+
+- Translate the skill instructions, on-demand research guides and working Markdown templates into English to save prompt tokens. The entry point falls from 9,224 to 6,240 tokens with `o200k_base` (32.4%). Keep source-language queries, quotations, catalogue metadata and machine-readable identifiers in their original forms while translating the catalogue’s operational guidance.
+- Fill HTML reports in the requested language, including navigation, tree legends, accessible names and text direction. Localize the optional English and Russian SVG chart titles and evidence notes. Check the HTML title for unfilled placeholders during PDF preflight.
+- Count English and Russian transcription uncertainty markers in the existing evidence-audit summary.
+
+## 1.67.0 — 2026-12-05
+
+- Attribute dates in name indexes to the person whose event is labelled. Preserve uncertainty about the list date, place and identity when comparing partly visible entries ([#445](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/445)).
+- Add library catalogue routes for the 1895 Armenian edition of Artsakh and the named Baku, Azerbaijan and Caucasus directories. Distinguish the year covered by a title from the catalogue imprint date ([#314](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/issues/314)).
+
+## 1.66.0 — 2026-12-05
+
+- Qualify archive inventory conflicts, historical civil-register copies and visual coverage across layout changes. Add scoped Bashkortostan source leads. ([#424](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/424), [#432](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/432), [#443](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/443))
+- Preserve image links for repeated FamilySearch citations, recognize the named principal, and report the input file, row and expected link kind when importing invalid fragments. ([#430](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/430), [#436](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/436), [#437](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/437))
+- Explain FamilySearch link types, partial film access and how to verify applied search filters and indexed event roles. ([#435](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/435), [#438](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/438))
+- Report invalid register encodings and malformed table or registration inputs. Check OCR page boundaries and warn about conflicting register rows behind a GEDCOM parent link. ([#426](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/426), [#427](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/427), [#429](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/429), [#431](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/431))
+- Preserve partial GWAR search results and distinguish interrupted requests and incomplete responses from completed coverage. ([#428](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/428))
+- Run the unit tests on Linux, macOS and Windows. Improve UTF-8 CLI portability and localize PDF exporter messages in English and Russian. ([#425](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/425), [#433](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/433), [#440](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/440), [#439](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/issues/439))
+
+## 1.65.0 — 2026-12-05
+
+- Attribute the record ARK to the named FamilySearch row subject and preserve separately listed relatives and witnesses ([#420](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/420)).
+- Keep distinct source locations on one FamilySearch candidate and add newly observed locations when registering the same artifact again ([#421](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/421)).
+- Report input folders without recognized text in mixed OCR searches while retaining hits from usable inputs ([#422](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/422)).
+
 ## 1.64.0 — 2026-12-04
 
 - Track actual coverage by research question for user-supplied links and explicitly requested platforms. Distinguish source applicability, searches and record reading in the existing plan, without requiring a coverage matrix or exhaustive catalogue sweep ([#417](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/417)).

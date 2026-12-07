@@ -90,6 +90,17 @@ class KinshipCharts(unittest.TestCase):
         text = (self.case / "charts/pedigree-landscape.svg").read_text(encoding="utf-8")
         self.assertIn("цикл parent-of", text)
 
+    def test_selected_language_covers_chart_titles_and_evidence_warnings(self):
+        self.add_relation(("R-8", "P-2", "parent-of", "P-1", "contradicted"))
+        for lang, title, warning in (("en", "Fan chart", "records conflict"),
+                                     ("ru", "Веерная диаграмма", "противоречащая строка")):
+            with self.subTest(lang=lang):
+                self.assertEqual(self.run_chart("--charts", "fan", "--lang", lang, "--overwrite"), 0)
+                root = ET.parse(self.case / "charts/fan.svg").getroot()
+                self.assertEqual(root.get("lang"), lang)
+                self.assertEqual(root.findtext("{http://www.w3.org/2000/svg}title"), title)
+                self.assertIn(warning, " ".join(root.itertext()))
+
     def test_aliases_and_date_qualifications_are_not_silently_resolved(self):
         self.assertEqual(clean_label("Иван (Иоанн) — кандидат"), "Иван (Иоанн) — кандидат")
         self.assertEqual(year_span({"living_status": "deceased", "death_estimate": "1980 или 1984 (погребение?)"}),
@@ -179,14 +190,19 @@ class KinshipCharts(unittest.TestCase):
         self.assertEqual(self.run_chart("--charts", "fan", "--overwrite"), 0)
 
     def test_symlink_and_skill_checkout_outputs_are_rejected(self):
-        out = self.case / "out"; out.mkdir()
-        target = self.case / "preserve.svg"; target.write_text("preserve")
-        (out / "fan.svg").symlink_to(target)
-        self.assertEqual(self.run_chart("--charts", "fan", "--out", str(out), "--overwrite"), 1)
-        self.assertEqual(target.read_text(encoding="utf-8"), "preserve")
         repo = Path(__file__).resolve().parents[1]
         self.assertEqual(self.run_chart("--charts", "fan", "--out", str(repo / "private-chart")), 1)
         self.assertFalse((repo / "private-chart").exists())
+        out = self.case / "out"; out.mkdir()
+        target = self.case / "preserve.svg"; target.write_text("preserve", encoding="utf-8")
+        try:
+            (out / "fan.svg").symlink_to(target)
+        except (OSError, NotImplementedError) as exc:  # Windows без прав на символические ссылки
+            if os.name != "nt":
+                raise
+            self.skipTest(f"символические ссылки недоступны: {exc}")
+        self.assertEqual(self.run_chart("--charts", "fan", "--out", str(out), "--overwrite"), 1)
+        self.assertEqual(target.read_text(encoding="utf-8"), "preserve")
 
     def test_missing_people_warn_and_duplicate_ids_do_not_merge_identity(self):
         self.add_relation(("R-8", "P-MISSING", "parent-of", "P-1", "single-source"))
