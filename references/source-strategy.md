@@ -25,7 +25,13 @@ Review supplied citations, extracts, local indexes and prior searches for the es
 
 Use the known events to choose a record that can distinguish the parent link, such as a baptism, marriage investigation or household list. A patronymic supplies a given-name search variant. Keep same-name candidates separate and verify the identity of the subject and each parental edge under `evidence-protocol.md`. A missing page in one copy leaves other copies and the original open; follow relevant alternatives under `metric-books-scans.md`. When full inventories confirm that parish and early civil registers for a Soviet-born ancestor's rural birthplace do not survive, pivot to departmental, military, party, student or employer personal files (autobiographies and questionnaires naming parents, mother's maiden surname and surname changes), extended civil extracts («справки с иными сведениями») at later places of marriage or death, and investigative or filtration files of village namesakes (`field-lessons.md` §8).
 
-**Paid collections.** If useful materials require a subscription, including after a trial ends, save actual coverage. Carry outstanding checks in the working plan and handoff as awaiting access (`SKILL.md`, error handling). Explain what each could answer and what prevents access. Give terms and cost with the date checked if known. The user activates trials and payments. Continue available checks.
+### Bridging a known person to a candidate family
+
+For a missing identity or parent–child link, look for records that name both sides or give details distinguishing the people. Reuse relevant saved records and indexes first. A household list that names both generations may help. A heads-only list or a marriage naming a candidate’s parents covers a different part of the tree. Choose the next accessible document by the known event, place, period and people it records. Record blocked checks and apply the separate identity and relationship decisions in `evidence-protocol.md`.
+
+For a complex life course, an optional compact note or table in the existing plan can pair material gaps with known period/place, plausible record type, custodian, actual access/coverage and the next useful check. Link existing searches and artifacts rather than duplicating registers. Rank by relevance and likely value; an expected but unchecked record need not survive or name the person. No separate file, schema or exhaustive event checklist is required.
+
+**Paid collections.** If useful materials require a subscription, including after a trial ends, save actual coverage. Carry outstanding checks in the working plan and handoff as awaiting access (`SKILL.md`, “Handling difficulties”). Explain what each could answer and what prevents access. Give terms and cost with the date checked if known. The user activates trials and payments. Continue available checks.
 
 **Cancellation and access.** If the user discusses canceling, check the terms for that plan and purchase channel to see whether cancellation immediately ends access or disables renewal. Leave unknown terms unknown. Identify material unfinished checks and save them as above. [MyHeritage help](https://www.myheritage.com/help/en/articles/12852361-myheritage-free-trial-what-happens-during-and-after), read 30.11.2026, said canceling a trial immediately ended paid features. This describes trial access alone. Respect the user's chosen cancellation date. The user controls subscription changes and renewals. Continue useful checks during loss of access.
 
@@ -51,6 +57,17 @@ Start with distinguishing details, then broaden as needed. Avoid running every c
 
 ## 4. Using catalogs
 
+For a known source, read the matching row in `seed-sources.md` directly. To combine regional routes or search several terms in the same row, optionally run from the skill root:
+
+```bash
+python3 scripts/find_sources.py --region belarus --region ukraine --record parish --year 1888
+python3 scripts/find_sources.py --full 'НИАБ' 'ревиз'
+```
+
+With no text, `--region` lists the matching and shared routes from `regional-source-routes.md`. Literal terms search all non-quarantined rows together, ignoring case. Region then affects only ranking. Record keywords and recognizable title dates affect order only. Publication dates may differ from coverage.
+
+Use `--full` for narrow queries or pass selected line numbers together with `--lines` from the same catalogue revision. Check the full rows, verification notes and relevant §5 guidance. Record actual checks separately. A catalogue miss leaves other terms and custodians open.
+
 - Start with the record creator and administrative jurisdiction.
 - Check the file's inclusive dates and what survives.
 - Save the archival unit's catalog card as well as a direct viewer link.
@@ -64,9 +81,11 @@ The author of [#327](https://github.com/DenisSergeevitch/ex-ussr-kinship-researc
 
 The author of [#96](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/96) describes [E-poisk](https://epoisk.ru/) searches of Moscow Central State Archive files by title words, period, fond or inventory, and [PDF inventories](https://epoisk.ru/opisi_pdf/). They report a default «Сканы онлайн: Да» filter. Check its value before broadening a search. On 04.11.2026 robots.txt blocked the web tool, leaving current filters, PDF holdings and scan access independently unverified. This does not establish a service closure. The service was also suggested for present-day Moscow Oblast localities, but covers only some regional archives. Check historical jurisdiction and custodian. Verify call number, parish and dates against the inventory and register. A file description alone establishes neither a person's presence nor scan access.
 
-For RGADA inventories also try [РГАДА Поиск SovaDev](https://rgada.sovadev.pro/). «По описям» searches fond and inventory titles and annotations. «По содержимому PDF» searches text layers of indexed inventories, including OCR. Try historical place-name variants, record creator or document type, adding fond number and years as needed. Quotation marks match a phrase. «+ Уточнить» narrows current results. Save query, mode and filters. An empty result in one mode says nothing conclusive about the other or the archive's holdings.
+Use RGADA’s [«Описи и указатели»](https://rgada.info/?B1=%D0%9D%D0%B0%D0%B9%D1%82%D0%B8&Sk=30&_p=%2Fpoisk%2Findex.php&pdf_open=1) for archive descriptions and searchable text in indexed inventory PDFs. Look for the fond, inventory and annotation fields or the PDF-text input. Try relevant historical place names, record creators or document types. Record the selected field, query and refinements. Assess a zero within the chosen field and indexed coverage.
 
 Save fond, inventory, file number, description, dates, card link and PDF page where given. Check the match on the published inventory page, distinguishing PDF page and archival folio. Establish the inventory's origin from its title page and metadata. The PDF may be a modern transcription. Then check the file's contents and availability at the archive. For an unavailable inventory or file, log the limitation and plan a check. A text index and its source inventory are dependent. Assess inventory/file dependence for each claim. Words on one page may refer to different files. Apply `search-result-validation.md`.
+
+If a plausible inventory is a scanned PDF with no usable text layer, consider local OCR of relevant pages. Search the output with historical place-name variants. Expand to other pages when the inventory structure or results warrant it. Confirm the file number, dates and place on the inventory image. An empty OCR search establishes only the searched text coverage. For manuscript controls see `metric-books-scans.md`, “Machine recognition of a series”.
 
 In [«Великія описи»](https://inv.velikie.org/), search volunteer-transcribed inventories and individual projects by relevant archive, place, surname and document type. In [custom search](https://inv.velikie.org/search/), the «Фонды», «Дела», «Проекты», «Документы» and «Записи» tabs return different types of results. Choose archive, fond, inventory, file, project and dates as appropriate and record filters and settings. For date ranges consider «Дела без датировки». For archive or call-number filters on documents and entries, consider «Непривязанные документы». Inflected forms and substring matching also affect results. Avoid filtering by unknown call number or date without grounds. Selecting an archive does not establish that the target material has been transcribed.
 
@@ -108,10 +127,11 @@ For FamilySearch, first establish whether the relevant book has an index. Then s
 
 Volumes XXV, XXXV and XXXVIII contain published inventories of selected estates, including in present-day Belarus and Lithuania. These are historical estate surveys, distinct from archival finding aids. Select a volume by place and document dates, which differ from publication dates. See `seed-sources.md` for links and verification limits.
 
-- Start with the relevant contents, geographic index or name index. Contents may name an estate without its villages. Extend to related names and other suitable volumes as needed. No need to OCR all three volumes to start.
-- If machine text is unusable, run available local OCR on relevant pages or read images. For text-layer checks see `field-lessons.md` §7. With Tesseract try about 300 dpi and Russian and/or Polish according to the text. OCR columns separately if they mix. Save the output in the case for reuse with the same copy. Continue reading scans without OCR.
+- Start with the contents and available indexes. If the contents name only an estate, folwark or klucz, try village, estate, folwark and surname variants across scripts. In [vol. XXXVIII, Knihi copy](https://files.knihi.com/Knihi/archivy/AVAK.pdf.zip/AVAK_38.pdf#page=4), the contents list act 50 by klucz. The geographic index on printed p. 492 lists «Бубли» and points to «Wieś Buble» on p. 464. Check the owner, district and parish where given to distinguish places with the same name.
+- If machine text is unusable, read images or run local OCR on relevant pages. If the indexes give no page range and the volume is promising, consider running OCR on the full local copy if access terms permit. See `field-lessons.md` §7. With Tesseract try about 300 dpi and Russian, Polish or both to match the text. OCR columns separately if they mix. Save the output for reuse with the same copy.
 - Match the name, act number and page in the index to the image, checking errata and column order. Establish the local printed-page/PDF-page correspondence. Verify an offset before applying it elsewhere in the volume or to another copy.
-- Open the document and enough adjacent pages for its heading, beginning, continuation and the meaning of the excerpt. If the link resolves to another heading, check numbering and index first. Verify names, dates and relationship terms on images. Preserve sources and uncertainty per this section and `evidence-protocol.md`.
+- Open the document and enough adjacent pages for its heading, beginning, continuation and the meaning of the excerpt. If the link resolves to another heading, check numbering and index first. Verify OCR hits, names, dates and relationship terms on images. Preserve sources and uncertainty per this section and `evidence-protocol.md`.
+- Compare the household with a nearby revision list using members, relationships, age changes, household order and neighbours. A shared name and village alone leave identity open. Check who compiled each list, when and from what information. For each claim, count copied details once and leave uncertain dependence unresolved (`evidence-protocol.md` §6).
 
 An inventory's contents determine which inhabitants it lists. Avoid assuming completeness. Empty OCR cannot exclude a record. Apply `evidence-protocol.md` to negative conclusions and copy dependence.
 
@@ -123,11 +143,11 @@ An official indexed description confirms the Archiwum Sanguszków fond at the Na
 
 ### Янка / Janka
 
-Where place and period fit, consider [project search](https://artemray.github.io/Janka/poisk.html) and the parish or village page. The project's README describes searches across parishes with spelling variants. Establish coverage by document, year and record type. This optional private index covers selected material in Minsk uyezd and Belarus. Refine name and place for the question. A hit may name a different participant in an act.
+Where place and period fit, consider [project search](https://jankaby.com/poisk.html) and the parish or village page. Establish coverage by document, year and record type. This optional private index covers selected material in Minsk uyezd and Belarus. Refine name and place for the question, considering applicable spelling variants. A hit may name a different participant in an act.
 
-On 30.11.2026 the author of [#368](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/368) reported JavaScript loading and guests seeing only the first portion of results. This was not independently reproduced. Assume neither a numerical limit nor a fixed order. Record loading state and actual coverage per `search-result-validation.md`. A blocked or still-loading interface is not a zero result. For login and restrictions use `browser-and-captcha.md`. Respect barriers and continue other sources.
+A page with only the search form leaves results unchecked. Use a rendered browser if available. The [#526 contributor](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/526) saw five rows of a larger guest result on 13 December 2026. Record the visible portion and loading state without assuming a fixed guest limit or ordering. If blocked, record the gap and continue elsewhere.
 
-The contributor noted that a row may cite only file and folio. Resolve abbreviations against the parish's «Источники» table if available. Save the stated archive, fond, inventory, file and folio, leaving gaps open. Look for an original or copy link and check access to the individual image. Without the original, save the index lead and unresolved reading. Apply `evidence-protocol.md` to dependence and the limits of an empty search. The unchecked portion remains open.
+If a row cites only file and folio, resolve abbreviations against the parish's «Источники» table if available. Save the stated archive, fond, inventory, file and folio, leaving gaps open. Look for an original or copy link and check access to the individual image. Without the original, save the index lead and unresolved reading. Apply `evidence-protocol.md` to dependence and the limits of an empty search. The unchecked portion remains open.
 
 ### Жніво / Zhnivo
 
@@ -200,7 +220,7 @@ OCR может разорвать имя или отчество перенос�
 
 ### Parish registers with machine-recognized handwriting
 
-On services that add machine text to handwritten scans (e.g. Yandex Archive Search), full-text queries find only recognized content. Choose years and parish sections by question. If useful, read their machine text sequentially up to a whole selected volume, within service terms. A complete pass is optional. Verify hits on images.
+On services that add machine text to handwritten scans (e.g. Yandex Archive Search), full-text queries find only recognized content. Choose years and parish sections by question. If useful, read their machine text sequentially up to a whole selected volume, within service terms. A complete pass is optional. Verify hits on images. If a restrictive filter may explain a material zero in Yandex Archive Search, broaden the relevant query to include library-supplied print as well as archival records. Verify the matched entry and record the actual collection and filters.
 
 1. **Historical spelling.** Machine text may retain «ѳ», «і», «ѣ» and final «ъ». Use forms suggested by the actual text, e.g. Ѳома/Фома, Ѳеодоръ/Фёдор, Тимоѳей/Тимофей (`ex-ussr-locale-guide.md` §§3–4). Modern spelling alone can miss records. Check observed handwriting confusions (К/Н, ц/щ/д, а/о) against the image.
 2. **Full file title.** Inventory lists may truncate long titles. A composite volume may name the relevant church at the end. Open the full title before excluding the file.
@@ -262,7 +282,29 @@ Keep them `lead-only` until sources are found. Check:
 
 Use available readers and existing registers. A dedicated converter is optional. Retain original names, dates, places, source person IDs and their mapping to `person_id` in notes or a small table. Preserve existing candidates, separate namesakes, and keep unresolved references and unsupported fields for review. Cite the tree in `source_artifact_ids`. Enter relationships as `hypothesis` with provenance in `rationale`. Import alone cannot earn `single-source`. Assess living status conservatively: a missing death date or arbitrary age threshold cannot prove death. Research the parsed portion even after an incomplete import. Record actual coverage and remaining work in the plan.
 
+**Source leads in an existing GEDCOM.** Inspect in-scope person, family and event citations, shared notes, archival references and media. For a regular UTF-8 GEDCOM 5.5.1 or 7 file up to 64 MiB, optionally use the local read-only inventory:
+
+```bash
+python3 "/path/to/installed-skill/scripts/gedcom_sources.py" "/path/to/case/tree.ged" --person '@I1@' --person '@I2@' --family '@F3@' --compact
+```
+
+`--compact` removes JSON formatting whitespace only. Omit it for indented output.
+
+Select each relevant ancestor by XREF. Selecting a child includes linked families in either direction and their member IDs, but leaves the parents’ individual records unread. Restrict collateral details to the task. Use `--all` alone only for a whole-tree request. Check reported `FAMC` qualifiers (`PEDI`, `STAT`) before interpreting links. Family membership alone cannot establish biological or legal parentage.
+
+For interactive review, batch known in-scope XREFs and use `--review` instead of `--compact` for JSON Lines. Scope, counts and diagnostics come first. Each owner precedes its findings. Paths use `[tag,line,xref?]`. Match URLs to contexts by ID. Check counts and the final limitations row for truncation.
+
+Inspect long results in sections from one private local copy or filter in memory and flag gaps. Reuse complete results for the same file hash and scope. Check missing output, changed inputs and newly relevant people as needed.
+
+The helper follows `SOUR`, `NOTE`/`SNOTE`, `OBJE` and `REPO` pointers, including extensions targeting those types. Review diagnostics for broken links, cycles, traversal limits and unvisited records. Unsupported encodings or tags may hide leads. The helper never opens links or changes the tree.
+
+Keep output private. Common credentials and secret assignments are masked, but other sensitive data may remain. A URL containing `archive_code` is retained only with short numeric locator parameters from `archive_code`, `i`, `frame`, `view` and `page`. Redaction can hide ordinary links. Check each URL against its original context (`context_id`, tag path, line and file hash) for stray punctuation and access restrictions.
+
+Link useful citations to the person, event and research question in the existing plan. Follow accessible documents and record actual pages, frames, gaps and blockers. Preserve distinct locators without assuming independence. A parent named in a document is a statement about its subject. If only name, patronymic and approximate age match the tree person, keep the proposed link as a hypothesis and seek distinguishing evidence under `evidence-protocol.md`.
+
 **Reconciling research versions.** For a material discrepancy between tree, export and research summary, compare the specific claim and participant IDs to the existing case. Save version provenance and known dates. Distinguish unsupported from refuted. Assess documents and dependence per `evidence-protocol.md`; choose an available check that can distinguish the versions. Reimport alone does not overturn an evaluated relationship or reinstate a rejected claim. Preserve grounds for rejection and any evidence-based revision history. Keep the original file intact. Note material unresolved discrepancies in plan and report. A simple format conversion preserves the source assertions per `gedcom.md` §2.
+
+For an existing GEDCOM and case registers, `gedcom.md` describes an optional read-only relationship check using existing `REFN` or a reviewed explicit ID mapping; it identifies selected discrepancies and limits without deciding identities or making edits.
 
 **Family-maintained pages.** Include relevant pages in the first pass: FamilySearch, Geni and MyHeritage trees, ВГД forum threads, «Бессмертный полк» and «Дорога памяти» for wartime participants, «Бессмертный барак» and «Последний адрес» for victims of repression, and Yad Vashem Pages of Testimony for Holocaust victims. These often contain family scans and photos missing from state databases. Evaluate individual materials and independence per `evidence-protocol.md` on originality. Identify and describe photos per `photo-search.md`.
 
@@ -314,6 +356,8 @@ Always check current requirements and turnaround times on the official site.
 
 ## 12. Coverage checklists by task
 
+Read relevant topics below or list them from the skill root with `python3 scripts/coverage_checklist.py`. Supply unique heading prefixes together (e.g. `parish revision`) to include shared guidance once.
+
 Select items by place, period and question to identify gaps and promising next checks. Log searches and actual scope, grouping related variants when useful. Note reasons for inaccessible or inapplicable items. Interim results can be delivered as work proceeds. State actual coverage and remaining limitations in the final result.
 
 Check addresses and search formats marked unverified before use. Verify changing archive access procedures on official sites.
@@ -348,8 +392,11 @@ In its guidance read 09.11.2026 (page revised 08.04.2025), GASO reports that pop
 
 ### Revision lists, censuses, family lists and household registers
 
-- [ ] Revision lists (1719–1858) can give male-line family composition and ages. Compare households between revisions by household number.
+- [ ] Revision lists (1719–1858) can give family composition and ages, depending on the revision and surviving document. Compare household composition and relationship formulas across lists. Use a household number as a clue only after checking how it was assigned and whether the numbering is comparable between lists (`field-lessons.md` §1).
 - [ ] For a settlement, also check inventories for separate lists by social estate, department or owner. Families in one place could be in different files. Avoid assuming list survival or a known family category. Log files and scope checked.
+- [ ] Where residence and registered affiliation differ, use the historical jurisdiction, supported estate, owner or institution to choose plausible record creators and inventories. Record which list, section and leaf was read, including named relationships and continuations. A changed household number or disappearance leaves identity and later events open.
+- [ ] If an exact completed age `A` is reported for reference year `Y`, the possible birth years are `Y−A−1` through `Y−A` when the date within the year is unknown. Use the year the age describes and retain the recorded age. For example, 32 in 1850 gives 1817–1818, while 30 in 1852 gives 1821–1822. Compare readings and conventions when windows differ. Overlap supports a comparison alongside other identifiers.
+
 - [ ] Consider supplementary revision lists, corrections, affiliation or transfer records described for the community and period. The [GAOO fond 760 inventory](https://gaorel.ru/uploads/docs/NSA/izv_760.pdf) places supplements after the respective revision. Verify contents, dates and coverage elsewhere independently. A supplement covers only part of a settlement.
 - [ ] For landowners, allotments or estate peasants, consider statutory charters (уставные грамоты) and redemption files of peasant affairs authorities and peace mediators. Search settlement variants and owner. Check the actual file for named appendices and family details. The [2015 GAOO guide](https://gaorel.ru/uploads/docs/Metodi4ka.pdf), p. 27, says full charters naming peasants are rare there. A total count of souls is neither a name list nor proof of kinship.
 - [ ] For the 1897 general census choose an archive/fond using holdings catalogs such as Dmitry Kudinov's catalog or the Altai State University project «Архивные фонды Первой всеобщей переписи населения 1897 г.» (`seed-sources.md`). Verify against the census commission's or other custodian's inventory. Ask the archive about conflicting descriptions. A missing uyezd in a catalog cannot establish destruction. An inaccessible inventory leaves survival unverified. For settlements and totals also consider РГИА fond 1290 inventory 11 (link and verification limits in the source catalog). Check for names in the specific file. Totals cannot substitute for named returns.
@@ -358,6 +405,7 @@ In its guidance read 09.11.2026 (page revised 08.04.2025), GASO reports that pop
 - [ ] For the 1917 All-Russian Agricultural Census verify regional survival. Returns may give household composition, ages and settlers' origins. For Altai (Tomsk) guberniya use the GAAK index (`seed-sources.md`), then inspect the relevant return in an accessible file or agreed request. Consider neighboring same-surname households where they help identify people or test a link. Ordering every matching surname is optional. For payment and external requests follow `correspondence.md` and existing authorization, continuing other available routes.
 - [ ] Family lists (from the 1870s) and village soviet household registers (from the 1930s, in municipal and district archives) can show household membership, birth years and departures.
 - [ ] Compare actual columns in census cards, staff lists and household registers. One form may give only the head and a count, another names and relationships. A name missing from a form without that field is no evidence of absence.
+- [ ] For individual census cards, compare address, family number where shown, household size and relationship to the head. The [1905 Rhode Island census](https://www.familysearch.org/en/search/collection/1542866) files male and female cards separately. Cite both sides where available and check each indexed field against its image. Keep stated relationships distinct from inferred ones. Resolve conflicting family sizes or marital status before identifying a spouse.
 
 ### Civil registration after 1918
 
@@ -448,10 +496,22 @@ When an act identifies someone as clergy or a student at a religious school, est
 - [ ] Arrival: passenger manifests (e.g. Ellis Island for the US, Hamburg passenger lists), naturalization and destination censuses in the order customary for the country.
   - **US passenger referred for further examination.** If a manifest indicates detention or board review, check surviving *Board of Special Inquiry* records for port and year. The [NARA guide](https://www.archives.gov/research/immigration/boards-of-special-inquiry), read 04.12.2026, lists a [Philadelphia decisions series for 1893–1909, NAID 567441](https://catalog.archives.gov/id/567441). Its card and images did not open during that check. Use ship and arrival date to select an accessible volume, checking relevant name variants in its index if present. Match passenger by voyage, occupation and destination. Save testimony about a contact, relationship or address with informant and locator, separately from the manifest.
     The summary detention count applies to the voyage. Connecting it to a passenger requires a named record. If the index lacks the surname, bound the result by volume, section and name variants checked. Follow up by address or naturalization documents.
+  - **US naturalization dates.** Distinguish emigration from arrival. The [1906 Act, §4](https://www.govinfo.gov/content/pkg/STATUTE-34/pdf/STATUTE-34-Pg596.pdf#page=2) calls for an arrival date, but the [model petition, §27, items 5 and 10](https://www.govinfo.gov/content/pkg/STATUTE-34/pdf/STATUTE-34-Pg596.pdf#page=9) dates emigration beside the arrival port and gives separate starts for continuous US and state residence. Record each field and the witnesses’ periods of personal knowledge as written. A later start of continuous residence allows an earlier stay. To test a manifest contact, seek an address from the time of the voyage.
 - [ ] Return migration and consular registrations: draft requests.
 - [ ] For temporary stays abroad consider local vital registers, directories and arrivals lists. For German routes before 1918 see the relevant subsection of `seed-sources.md`. A place of origin can help select rows with distorted surnames. Read the actual entry for date and meaning of an arrival, treatment or stay. Assess identity, permanent residence and migration separately.
 - [ ] For Russian emigrants, seek records of the Russian Historical Archive Abroad in Prague at [ГАРФ](https://statearchive.ru/2044). The [Khabarovsk Krai State Archive guide](https://guides.rusarchives.ru/node/19980) describes БРЭМ documents, including emigrants' personal files, fond Р-830, 1932–1947. Verify the file in the inventory and with the custodian.
 - [ ] For Baltic moves after 1944 select records by event place and time. Raduraksti pre-revolutionary books and 1897 census records cannot establish a later move. Search documented prior localities for births and earlier events, and the identified destination custodian for later acts. Check current access and archival transfer per `government-portals.md`. Avoid assuming the entire Soviet period is closed or unpublished.
+
+### Merchant and river fleet
+
+For a seafarer, use relevant work books, competency certificates, seaman's documents, voyage papers and photograph captions as leads. Preserve uncertain readings. Identify a ship by period, type, company, registry, build details or other distinguishing features; names can recur or change. A matching ship does not establish a person's service aboard it.
+
+- Follow the employing company and its successor, then the appropriate departmental or regional archive. РГАЭ, РГИАДВ and the St Petersburg archives are possible routes (`seed-sources.md`); verify the actual creator, fonds and dates rather than assuming a central ministry holds each crew file. Naval and merchant records have different creators; wartime mobilization may make a naval route relevant.
+- For a supported foreign port call consider crew lists. FamilySearch describes [Oregon, Passenger and Crew Lists, 1888–1956](https://www.familysearch.org/en/search/collection/2822780), NARA M1777, and [Seattle passenger and crew lists, 1890–1957](https://www.familysearch.org/en/search/collection/1916081), M1383. Their public descriptions were read on 10 December 2026; no person search or image access was tested. Select port, arrival and useful name variants by evidence. An index miss cannot exclude a crew-list entry. Compare the actual row's role, dates and identifiers across records; do not infer the meaning of an unlabeled seaman's number or a change of series.
+- For ship history consider registers, port newspapers, Nauticapedia and Royal BC Museum material. Preserve conflicts and follow citations to the underlying record or photograph. Different websites may copy one caption or publication; assess dependence per `evidence-protocol.md`.
+- Rudnev's «Огненные рейсы» includes a section of crew rolls and lists of deceased sailors and young crew members. Treat it as a named publication/transcription route, with the original's provenance and any unverified details explicit (`seed-sources.md`). A book, wreck caption or order book cannot establish unrelated personal or kinship facts.
+
+For city sources see `saint-petersburg-leningrad.md`. Choose checks for the question without requiring every home document, foreign port, namesake or source to be exhausted.
 
 ### Jewish communities
 

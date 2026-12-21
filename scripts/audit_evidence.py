@@ -8,6 +8,7 @@ import csv
 import html
 from html.parser import HTMLParser
 import json
+import os
 import re
 import sys
 from collections import Counter
@@ -16,13 +17,15 @@ from typing import Iterable
 
 if __package__:
     from .hash_artifact import sha256_file
-    from .research_common import configure_utf8_stdio
+    from .research_common import bounded_report_text, checked_directory, configure_utf8_stdio
     from .register_search import is_url_locator
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I omits the script directory.
     from hash_artifact import sha256_file
-    from research_common import configure_utf8_stdio
+    from research_common import bounded_report_text, checked_directory, configure_utf8_stdio
     from register_search import is_url_locator
+
+MAX_REPORT_BYTES = 16 * 1024 * 1024
 
 REQUIRED_FILES = {
     "artifact-register.csv": {
@@ -75,38 +78,42 @@ def split_ids(value: str) -> list[str]:
     return [part.strip() for part in normalized.split(";") if part.strip()]
 
 
-def read_csv(path: Path, required: set[str]) -> tuple[list[dict[str, str]], list[str]]:
+def read_csv(path: Path, required: set[str], label: str | None = None) -> tuple[list[dict[str, str]], list[str]]:
     errors: list[str] = []
+    name = label or path.name
     try:
         with path.open("r", encoding="utf-8-sig", newline="") as handle:
             reader = csv.DictReader(_reject_nul(handle))
             if reader.fieldnames is None:
-                return [], [f"{path.name}: отсутствует строка заголовка"]
-            missing = sorted(required - set(reader.fieldnames))
+                return [], [f"{name}: отсутствует строка заголовка"]
+            columns = set(reader.fieldnames)
+            if len(columns) != len(reader.fieldnames):
+                return [], [f"{name}: повторяющиеся названия колонок"]
+            missing = sorted(required - columns)
             if missing:
-                errors.append(f"{path.name}: отсутствуют колонки: {', '.join(missing)}")
+                errors.append(f"{name}: отсутствуют колонки: {', '.join(missing)}")
             rows = []
             for row in reader:
                 if None in row:
                     # csv.DictReader складывает лишние поля в ключ None: обычно незакавыченная запятая.
-                    errors.append(f"{path.name}: строка {reader.line_num} содержит больше полей, чем заголовок (незакавыченная запятая?)")
+                    errors.append(f"{name}: строка {reader.line_num} содержит больше полей, чем заголовок (незакавыченная запятая?)")
                     row.pop(None)
                 if any(value is None for value in row.values()):
                     # Недостающие поля DictReader заполняет None: значения сдвинулись относительно заголовка.
                     present = sum(value is not None for value in row.values())
                     errors.append(
-                        f"{path.name}: строка {reader.line_num} содержит меньше полей, чем заголовок "
+                        f"{name}: строка {reader.line_num} содержит меньше полей, чем заголовок "
                         f"({present} из {len(reader.fieldnames)}): значения могли сдвинуться в чужие колонки"
                     )
                 rows.append({k: (v or "").strip() for k, v in row.items()})
             return rows, errors
     except OSError as exc:
-        return [], [f"{path.name}: ошибка чтения: {exc}"]
+        return [], [f"{name}: ошибка чтения: {exc}"]
     except UnicodeError as exc:
         # Без угадывания кодировки: перекодировка cp1251 без ведома исследователя исказила бы записи.
-        return [], errors + [f"{path.name}: не удалось прочитать как UTF-8 ({exc}); сохраните файл в кодировке UTF-8"]
+        return [], errors + [f"{name}: не удалось прочитать как UTF-8 ({exc}); сохраните файл в кодировке UTF-8"]
     except csv.Error as exc:
-        return [], errors + [f"{path.name}: ошибка разбора CSV: {exc}"]
+        return [], errors + [f"{name}: ошибка разбора CSV: {exc}"]
 
 
 def _reject_nul(handle: Iterable[str]) -> Iterable[str]:
@@ -347,7 +354,7 @@ def audit_inline_statuses(text, statuses, confidences, name):
     return warnings
 
 
-def audit_html_tables(rows, statuses, confidences):
+def audit_html_tables(rows, statuses, confidences, name="report.html"):
     """Recognize common cells without claiming to understand every table layout."""
     warnings = []
     for number, cells in rows:
@@ -360,7 +367,7 @@ def audit_html_tables(rows, statuses, confidences):
                 continue
             difference = status_difference(item_id, *match.groups(), statuses, confidences)
             if difference:
-                warnings.append(f"report.html:{number}: {item_id} — возможное расхождение в таблице: "
+                warnings.append(f"{name}:{number}: {item_id} — возможное расхождение в таблице: "
                                 f"{difference}; проверьте контекст и актуальность")
             break
     return warnings
@@ -480,17 +487,101 @@ def checksum_target(row: dict[str, str]) -> str:
     return targets[0] if targets else ""
 
 
+def listed_local_files(row: dict[str, str]) -> list[str]:
+    """Local entries of a locator column that lists several files separated by ";".
+
+    Only a plain locator column qualifies: an explicit local_path or snapshot
+    provenance names the hash referent and must not be widened to other files.
+    """
+    notes = row.get("access_notes", "")
+    if row.get("local_path", "").strip() or "; snapshot=" in notes or "sha256_of=" in notes:
+        return []
+    locator = row.get("source_url_or_path", "")
+    if ";" not in locator:
+        return []
+    local = []
+    # A URI may contain semicolons. Whitespace after a separator makes the
+    # following locator unambiguous; an unspaced URI tail remains part of it.
+    for group in re.split(r";\s+", locator):
+        for value in group.split(";"):
+            value = value.strip()
+            if is_url_locator(value):
+                break
+            if value:
+                local.append(value)
+    return list(dict.fromkeys(local))
+
+
+def local_sha256(case_dir: Path, target: str) -> str | None:
+    try:
+        path = case_dir / Path(target).expanduser()
+        return sha256_file(path) if path.is_file() else None
+    except (OSError, RuntimeError, ValueError):
+        return None
+
+
 def verify_local_files(case_dir: Path, artifacts: list[dict[str, str]],
                        errors: list[str], warnings: list[str]) -> dict[str, int]:
-    counts = dict(matched=0, mismatched=0, unavailable=0, skipped=0)
+    counts = dict(matched=0, mismatched=0, unavailable=0, unattributed=0, skipped=0)
     for row in artifacts:
         expected = row.get("sha256", "")
         targets = [t for t in checksum_targets(row) if t and not is_url_locator(t)]
-        if not expected or not targets:
+        listed = listed_local_files(row)
+        if not expected or (not targets and not listed):
             counts["skipped"] += 1
             continue
         artifact_label = row.get("artifact_id") or "<без ID>"
         raw_digests = [part.strip() for part in expected.split(";") if part.strip()]
+        if len(raw_digests) == 1 and len(targets) != 1 and listed:
+            # One digest for a column that lists several files: the literal locator is tried first.
+            locator = row.get("source_url_or_path", "")
+            first, separator, second = locator.partition(" ; ")
+            target = second if separator and is_url_locator(first) else locator
+            if is_url_locator(target):
+                target = ""
+            label = f"{artifact_label} ({target})"
+            digest_match = DIGEST_PART_RE.fullmatch(raw_digests[0])
+            if not digest_match:
+                warnings.append(f"{label}: некорректный SHA-256 в реестре")
+                counts["skipped"] += 1
+                continue
+            expected = digest_match.group(1)
+            actual = local_sha256(case_dir, target) if target and not is_url_locator(target) else None
+            if actual is not None:
+                # An existing literal filename, including a semicolon, takes precedence.
+                listed = []
+            if len(listed) == 1:
+                # "path; link" in one column: the single local entry is the hash referent.
+                target, listed = listed[0], []
+                label = f"{row.get('artifact_id') or '<без ID>'} ({target})"
+                actual = local_sha256(case_dir, target)
+            if listed:
+                # One column may list a file, its crops and a link: accept the file the digest matches.
+                digests = {name: local_sha256(case_dir, name) for name in listed}
+                found = [name for name, digest in digests.items() if digest is not None]
+                if any(digests[name] == expected.lower() for name in found):
+                    counts["matched"] += 1
+                elif found:
+                    warnings.append(
+                        f"{row.get('artifact_id') or '<без ID>'}: ни один из перечисленных локальных файлов "
+                        f"({len(found)} из {len(listed)} найдено) не совпал с SHA-256 реестра; "
+                        "укажите, к какому файлу относится сумма"
+                    )
+                    counts["unattributed"] += 1
+                else:
+                    warnings.append(f"{label}: файл недоступен для проверки SHA-256")
+                    counts["unavailable"] += 1
+                continue
+            if actual is None:
+                warnings.append(f"{label}: файл недоступен для проверки SHA-256")
+                counts["unavailable"] += 1
+                continue
+            if actual != expected.lower():
+                errors.append(f"{label}: SHA-256 файла отличается от записанного в реестре")
+                counts["mismatched"] += 1
+            else:
+                counts["matched"] += 1
+            continue
         if len(raw_digests) != len(targets):
             warnings.append(
                 f"{artifact_label} ({'; '.join(targets)}): число локальных файлов ({len(targets)}) "
@@ -523,6 +614,29 @@ def verify_local_files(case_dir: Path, artifacts: list[dict[str, str]],
     return counts
 
 
+DEFAULT_REPORTS = ("final-report.md", "report.html")
+DEFAULT_SEARCH_LOGS = ("search-log.csv",)
+REPORT_KINDS = {".md": "markdown", ".markdown": "markdown", ".html": "html", ".htm": "html"}
+
+
+def case_relative(case_dir: Path, value: str) -> Path:
+    """Path inside the case, relative to it; refuse paths that leave the case."""
+    path = Path(value).expanduser()
+    if path.is_absolute():
+        for candidate in (os.path.abspath(path), os.path.realpath(path)):
+            try:
+                path = Path(candidate).relative_to(case_dir)
+                break
+            except ValueError:
+                continue
+        else:
+            raise ValueError(f"{value}: путь вне папки дела")
+    parts = Path(os.path.normpath(path)).parts
+    if not parts or parts[0] in (os.curdir, os.pardir) or os.path.isabs(os.path.normpath(path)):
+        raise ValueError(f"{value}: путь вне папки дела")
+    return Path(*parts)
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Проверяет целостность реестров и минимальные условия кроссподтверждения."
@@ -531,6 +645,15 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--json", action="store_true", help="Вывести JSON")
     parser.add_argument("--verify-local-files", action="store_true",
                         help="Сверить сохранённые локальные файлы с SHA-256 реестра")
+    parser.add_argument("--report", action="append", metavar="PATH",
+                        help="Отчёт (.md или .html): путь от папки дела или абсолютный, в том числе вне дела; "
+                             "можно повторять. "
+                             "По умолчанию final-report.md и report.html, если они есть; "
+                             "указанный явно, но отсутствующий файл — ошибка")
+    parser.add_argument("--search-log", action="append", metavar="PATH",
+                        help="Часть журнала поиска относительно папки дела; можно повторять. "
+                             "По умолчанию search-log.csv, если он есть; ID поисков должны быть "
+                             "уникальны во всех выбранных частях")
     parser.add_argument(
         "--strict",
         action="store_true",
@@ -707,11 +830,41 @@ def main() -> int:
                 "с указанным происхождением и локатором оригинала, образа или официальной выписки"
             )
 
-    # Итоговый отчёт: ссылки и статусы должны совпадать с реестрами.
+    # Итоговые отчёты: ссылки и статусы должны совпадать с реестрами.
     markers: dict[str, int] = {}
-    report = case_dir / "final-report.md"
-    html_report = case_dir / "report.html"
-    if report.is_file() or html_report.is_file():
+    reports: list[tuple[str, str, str]] = []  # (имя для сообщений, вид, текст)
+    selected_reports: set[Path] = set()
+    for value in args.report or DEFAULT_REPORTS:
+        # Отчёт в деле называется путём от папки дела; явно указанный отчёт может лежать и вне дела.
+        try:
+            target = case_dir / case_relative(case_dir, value)
+            name, roots = target.relative_to(case_dir).as_posix(), (case_dir,)
+        except ValueError:
+            target = Path(os.path.abspath(case_dir / Path(value).expanduser()))
+            name, roots = str(target), ()
+        identity = target
+        if identity in selected_reports:
+            continue
+        selected_reports.add(identity)
+        kind = REPORT_KINDS.get(target.suffix.casefold())
+        if kind is None:
+            errors.append(f"{name}: неизвестный вид отчёта, ожидается .md или .html")
+            continue
+        try:
+            with checked_directory(target.parent, case_roots=roots) as (directory, descriptor):
+                path = target.name if descriptor is not None else directory / target.name
+                text = bounded_report_text(path, MAX_REPORT_BYTES, dir_fd=descriptor)
+        except FileNotFoundError:
+            text = None
+        except (OSError, ValueError) as exc:
+            errors.append(f"{name}: не удалось безопасно прочитать отчёт ({type(exc).__name__}): {exc}")
+            continue
+        if text is None:
+            if args.report:
+                errors.append(f"{name}: отчёт не найден")
+            continue
+        reports.append((name, kind, text))
+    if reports:
         known_ids: dict[str, set[str]] = {
             prefix: set() for prefix in ("A-", "C-", "R-", "P-")
         }
@@ -736,34 +889,84 @@ def main() -> int:
             for row in relationships
             if row.get("relationship_id")
         )
-        if report.is_file():
-            report_text = report.read_text(encoding="utf-8-sig")
-            report_errors, markers = audit_report(report_text, known_ids, statuses)
-            errors.extend(report_errors)
-            warnings.extend(audit_inline_statuses(report_text, statuses, confidences, "final-report.md"))
-        if html_report.is_file():
+        # Маркеры берутся из Markdown-отчётов, а при их отсутствии — из HTML.
+        markdown_markers: Counter = Counter()
+        html_markers_total: Counter = Counter()
+        for name, kind, text in reports:
+            if kind == "markdown":
+                report_errors, report_markers = audit_report(text, known_ids, statuses, name)
+                errors.extend(report_errors)
+                warnings.extend(audit_inline_statuses(text, statuses, confidences, name))
+                markdown_markers.update(report_markers)
+                continue
             # HTML is read as local text only; no script, URL or stylesheet execution.
             try:
-                parsed = ReportHTMLReader(html_report.read_text(encoding="utf-8-sig"))
+                parsed = ReportHTMLReader(text)
             except (OSError, UnicodeError, ValueError) as exc:
-                warnings.append(f"report.html: не удалось прочитать текст ({type(exc).__name__}); "
+                warnings.append(f"{name}: не удалось прочитать текст ({type(exc).__name__}); "
                                 "сверьте отчёт средствами агента")
-            else:
-                html_text = parsed.text()
-                html_errors, html_markers = audit_report(html_text, known_ids, statuses, "report.html", check_markdown=False)
-                errors.extend(html_errors)
-                warnings.extend(audit_inline_statuses(html_text, statuses, confidences, "report.html"))
-                warnings.extend(audit_html_tables(parsed.rows, statuses, confidences))
-                if not report.is_file():
-                    markers = html_markers
+                continue
+            html_text = parsed.text()
+            html_errors, html_markers = audit_report(html_text, known_ids, statuses, name, check_markdown=False)
+            errors.extend(html_errors)
+            warnings.extend(audit_inline_statuses(html_text, statuses, confidences, name))
+            warnings.extend(audit_html_tables(parsed.rows, statuses, confidences, name))
+            html_markers_total.update(html_markers)
+        if any(kind == "markdown" for _, kind, _ in reports):
+            markers = dict(markdown_markers)
+        elif any(kind == "html" for _, kind, _ in reports):
+            markers = dict(html_markers_total)
 
     # Журнал поисков необязателен; находка без артефакта — предупреждение.
     search_rows: list[dict[str, str]] = []
     artifacts_without_search_rows: list[str] | None = None
-    search_log = case_dir / "search-log.csv"
-    if search_log.is_file():
-        search_rows, search_errors = read_csv(search_log, {"search_id", "result_status", "artifact_ids"})
-        warnings.extend(search_errors)
+    search_errors: list[str] = []
+    search_warnings: list[str] = []
+    search_id_parts: dict[str, list[str]] = {}
+    selected_logs: set[Path] = set()
+    for value in args.search_log or DEFAULT_SEARCH_LOGS:
+        try:
+            relative = case_relative(case_dir, value)
+        except ValueError as exc:
+            search_errors.append(f"--search-log {exc}")
+            continue
+        name = relative.as_posix()
+        path = case_dir / relative
+        try:
+            identity = path.resolve(strict=True)
+            identity.relative_to(case_dir)
+            if not identity.is_file():
+                search_errors.append(f"{name}: журнал поиска не является обычным файлом")
+                continue
+        except FileNotFoundError:
+            if args.search_log or path.is_symlink():
+                search_errors.append(f"{name}: журнал поиска не найден")
+            continue
+        except (OSError, RuntimeError) as exc:
+            search_errors.append(f"{name}: ошибка чтения: {exc}")
+            continue
+        except ValueError:
+            search_errors.append(f"{name}: журнал поиска ведёт за пределы папки дела")
+            continue
+        if identity in selected_logs:
+            continue
+        selected_logs.add(identity)
+        part_rows, part_errors = read_csv(path, {"search_id", "result_status", "artifact_ids"}, name)
+        # Preserve row-level warnings, but a failed read cannot establish an empty log.
+        if part_rows:
+            search_warnings.extend(part_errors)
+        else:
+            search_errors.extend(part_errors)
+        for row in part_rows:
+            if row.get("search_id"):
+                search_id_parts.setdefault(row["search_id"], []).append(name)
+        search_rows.extend(part_rows)
+    errors.extend(search_errors)
+    warnings.extend(search_warnings)
+    for search_id, parts in sorted(search_id_parts.items()):
+        if len(parts) > 1:
+            errors.append(f"Дублирующийся ID поиска {search_id}: " + ", ".join(sorted(set(parts))))
+    if selected_logs:
         searched_artifact_ids: set[str] = set()
         for row in search_rows:
             for person_id in split_ids(row.get("target_person_ids", "")):
@@ -786,7 +989,7 @@ def main() -> int:
                     f"{row.get('search_id') or '<без ID>'}: result_status=found, но artifact_ids пуст — "
                     "находка не зарегистрирована как артефакт"
                 )
-        if not search_errors:
+        if not search_errors and not search_warnings:
             artifacts_without_search_rows = sorted(artifact_by_id.keys() - searched_artifact_ids)
 
     # Сводка готовности: что ещё не снято. Не ошибки — для решения, выдавать ли отчёт.
@@ -836,7 +1039,8 @@ def main() -> int:
         if args.verify_local_files:
             counts = summary["local_files"]
             print(f"- локальные файлы: совпало={counts['matched']}, расхождений={counts['mismatched']}, "
-                  f"недоступно={counts['unavailable']}, пропущено={counts['skipped']}")
+                  f"недоступно={counts['unavailable']}, без привязки={counts['unattributed']}, "
+                  f"пропущено={counts['skipped']}")
         if markers:
             print("- в отчёте: " + ", ".join(f"[{name}]={count}" for name, count in markers.items()))
         if artifacts_without_search_rows:

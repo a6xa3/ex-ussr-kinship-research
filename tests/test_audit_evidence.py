@@ -15,11 +15,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.audit_evidence import artifact_groups, has_direct_record, ReportHTMLReader, audit_report, checksum_target
+from scripts.audit_evidence import (
+    MAX_REPORT_BYTES, ReportHTMLReader, artifact_groups, audit_report, checksum_target, has_direct_record,
+)
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 CLI_SCRIPTS = ("audit_evidence.py", "build_pdf.py", "check_gedcom.py", "familysearch.py", "gwar.py",
-               "hash_artifact.py", "init_case.py", "register_search.py", "kinship_charts.py")
+               "hash_artifact.py", "init_case.py", "register_search.py", "kinship_charts.py",
+               "register_add.py")
 
 ARTIFACT = "{id},,title,url,,,,,,,P-0001,,,,direct,image-of-original,{group},clear,,,{claims},,"
 CLAIM = "{id},text,P-0001,birth,{artifacts},{groups},,{status},moderate,rationale,"
@@ -400,6 +403,16 @@ class AuditCase(unittest.TestCase):
         for cited in ("A-0099", "C-0042", "R-0003"):
             self.assertTrue(any(cited in error for error in errors), cited)
 
+    def test_large_report_does_not_prevent_auditing_the_other_report(self):
+        with (self.case / "final-report.md").open("wb") as report:
+            report.truncate(MAX_REPORT_BYTES + 1)
+        (self.case / "report.html").write_text("<p>Source [A-0099].</p>", encoding="utf-8-sig")
+
+        errors = self.audit()["errors"]
+        self.assertTrue(any(error.startswith("final-report.md:") and str(MAX_REPORT_BYTES) in error
+                            for error in errors), errors)
+        self.assertTrue(any(error.startswith("report.html:") and "A-0099" in error for error in errors), errors)
+
     def test_report_archival_fonds_and_urls_are_not_ids(self):
         # Фонды советского периода (R-…) и пути в адресах архивов совпадают с форматом ID.
         self.append("final-report.md", "",
@@ -493,6 +506,118 @@ class AuditCase(unittest.TestCase):
         self.assertTrue(any(e.startswith("report.html:2: C-0001") for e in warnings), warnings)
         self.assertTrue(any(e.startswith("report.html:8: C-0001") for e in warnings), warnings)
         self.assertFalse(any(e.startswith(("report.html:3:", "report.html:10:")) for e in warnings), warnings)
+
+    def test_selected_reports_are_audited_under_their_own_names(self):
+        self.two_artifacts()
+        reports = self.case / "reports"
+        reports.mkdir()
+        (reports / "branch-a.html").write_text("<p>Источник [A-0001].</p>", encoding="utf-8")
+        (reports / "branch-b.html").write_text("<p>Источник [A-0077].</p>", encoding="utf-8")
+        (reports / "notes.md").write_text("См. C-0042.\n", encoding="utf-8")
+        (self.case / "report.html").write_text("<p>Источник [A-0055].</p>", encoding="utf-8")
+        result = self.audit("--report", "reports/branch-a.html", "--report", "reports/branch-b.html",
+                            "--report", str(reports / "notes.md"))
+        errors = result["errors"]
+        self.assertTrue(any(e.startswith("reports/branch-b.html: ссылка на A-0077") for e in errors), errors)
+        self.assertTrue(any(e.startswith("reports/notes.md: ссылка на C-0042") for e in errors), errors)
+        self.assertFalse(any("branch-a.html" in e or "A-0055" in e for e in errors), errors)
+        # Без --report проверяются только корневые отчёты, как раньше.
+        self.assertEqual([e for e in self.audit()["errors"] if "ссылка" in e],
+                         ["report.html: ссылка на A-0055, которого нет в реестрах"])
+
+    def test_explicit_report_outside_the_case_and_missing_report(self):
+        outside = Path(self.tmp.name) / "site" / "branch.html"
+        outside.parent.mkdir()
+        outside.write_text("<p>Источник [A-0099].</p>", encoding="utf-8")
+        errors = self.audit("--report", str(outside), "--report", "reports/absent.html")["errors"]
+        self.assertTrue(any(e.startswith(f"{outside}: ссылка на A-0099") for e in errors), errors)
+        self.assertIn("reports/absent.html: отчёт не найден", errors)
+        self.assertTrue(any("неизвестный вид отчёта" in e
+                            for e in self.audit("--report", "notes.txt")["errors"]))
+        self.assertEqual(self.audit()["errors"], [])
+
+    def test_search_log_parts_are_combined_and_ids_must_be_unique(self):
+        header = (self.case / "search-log.csv").read_text(encoding="utf-8").splitlines()[0]
+        parts = self.case / "search-log"
+        parts.mkdir()
+        (parts / "2026-11.csv").write_text(header + "\nS-0001,,,,,,,,not-found,,,,\n", encoding="utf-8")
+        (parts / "2026-12.csv").write_text(header + "\nS-0002,,P-9999,,,,,,not-found,,,,\n", encoding="utf-8")
+        result = self.audit("--search-log", "search-log/2026-11.csv", "--search-log", "search-log/2026-12.csv")
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(result["counts"]["searches"], 2)
+        self.assertTrue(any("S-0002" in w and "P-9999" in w for w in result["warnings"]), result["warnings"])
+
+        with (parts / "2026-12.csv").open("a", encoding="utf-8") as handle:
+            handle.write("S-0001,,,,,,,,not-found,,,,\n")
+        errors = self.audit("--search-log", "search-log/2026-11.csv", "--search-log", "search-log/2026-12.csv")["errors"]
+        self.assertIn("Дублирующийся ID поиска S-0001: search-log/2026-11.csv, search-log/2026-12.csv", errors)
+
+    def test_optional_search_log_may_be_absent_but_must_be_readable_if_present(self):
+        path = self.case / "search-log.csv"
+        self.write_bytes_register("search-log.csv", b"S-0001,,,,\xff,,,,not-found,,,,\n")
+        proc = self.run_script("audit_evidence.py", "--json")
+        self.assertEqual(proc.returncode, 1)
+        result = json.loads(proc.stdout)
+        self.assertTrue(any("search-log.csv: не удалось прочитать как UTF-8" in e for e in result["errors"]))
+        self.assertNotIn("artifacts_without_search_rows", result["summary"])
+        path.unlink()
+        self.assertEqual(self.run_script("audit_evidence.py", "--json").returncode, 0)
+        path.mkdir()
+        self.assertEqual(self.run_script("audit_evidence.py", "--json").returncode, 1)
+
+    def test_partial_log_selection_checks_readable_rows_without_claiming_missing_links(self):
+        self.append("artifact-register.csv", ARTIFACT.format(id="A-0001", group="G1", claims=""))
+        self.append("search-log.csv", "S-0001,,,,q,,,,not-found,,,,")
+        (self.case / "bad.csv").write_bytes(b"search_id,result_status,artifact_ids\nS-0002,found,\xff\n")
+        for part in ("bad.csv", "missing.csv", "../outside.csv"):
+            with self.subTest(part=part):
+                proc = self.run_script("audit_evidence.py", "--json", "--search-log", "search-log.csv",
+                                       "--search-log", part)
+                self.assertEqual(proc.returncode, 1)
+                result = json.loads(proc.stdout)
+                self.assertTrue(any(part in e for e in result["errors"]))
+                self.assertEqual(result["counts"]["searches"], 1)
+                self.assertEqual(result["warnings"], [])
+                self.assertNotIn("artifacts_without_search_rows", result["summary"])
+
+    def test_external_relative_report_is_relative_to_the_case(self):
+        report = self.case.parent / "branch.html"
+        report.write_text("<p>Source [A-0099].</p>", encoding="utf-8")
+        errors = self.audit("--report", "../branch.html")["errors"]
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn(str(report.resolve()), errors[0])
+        self.assertIn("A-0099", errors[0])
+
+    def test_repeated_report_and_log_aliases_are_read_once(self):
+        report = self.case / "report.html"
+        report.write_text("<p>[illegible] Source [A-0099].</p>", encoding="utf-8")
+        self.append("search-log.csv", "S-0001,,,,,,,,not-found,,,,")
+        result = self.audit("--report", "report.html", "--report", str(report),
+                            "--search-log", "search-log.csv", "--search-log", str(self.case / "search-log.csv"))
+        self.assertEqual(len(result["errors"]), 1, result["errors"])
+        self.assertEqual(result["counts"]["searches"], 1)
+        self.assertEqual(result["summary"]["report_markers"].get("неразборчиво"), 1)
+
+    def test_search_log_part_must_exist_and_stay_in_the_case(self):
+        outside = Path(self.tmp.name) / "other.csv"
+        outside.write_text((self.case / "search-log.csv").read_text(encoding="utf-8"), encoding="utf-8")
+        errors = self.audit("--search-log", "search-log/absent.csv", "--search-log", "../other.csv",
+                            "--search-log", str(outside))["errors"]
+        self.assertIn("search-log/absent.csv: журнал поиска не найден", errors)
+        self.assertIn("--search-log ../other.csv: путь вне папки дела", errors)
+        self.assertIn(f"--search-log {outside}: путь вне папки дела", errors)
+
+    def test_duplicate_search_id_in_the_default_log_and_linked_part(self):
+        self.append("search-log.csv", "S-0001,,,,,,,,not-found,,,,", "S-0001,,,,,,,,not-found,,,,")
+        self.assertIn("Дублирующийся ID поиска S-0001: search-log.csv", self.audit()["errors"])
+        outside = Path(self.tmp.name) / "other.csv"
+        outside.write_text("search_id,result_status,artifact_ids\n", encoding="utf-8")
+        try:
+            os.symlink(outside, self.case / "linked.csv")
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f"symbolic links unavailable: {exc}")
+        self.assertIn("linked.csv: журнал поиска ведёт за пределы папки дела",
+                      self.audit("--search-log", "linked.csv")["errors"])
 
     def test_historical_inline_status_does_not_fail_default_audit(self):
         self.two_artifacts()
@@ -610,6 +735,102 @@ class AuditCase(unittest.TestCase):
         (self.case / "original.bin").write_bytes(b"expected bytes")
         copy.write_bytes(b"different bytes")
         self.assertEqual(self.audit("--verify-local-files")["summary"]["local_files"]["matched"], 1)
+
+    def test_locator_listing_several_files_matches_the_digest_of_one_of_them(self):
+        (self.case / "crop.jpg").write_bytes(b"crop")
+        (self.case / "full.jpg").write_bytes(b"full page")
+        digest = hashlib.sha256(b"full page").hexdigest()
+        self.append("artifact-register.csv", ARTIFACT.format(id="A-0001", group="G1", claims=""))
+        self.update_row("artifact-register.csv", "A-0001", sha256=digest,
+                        source_url_or_path="crop.jpg; full.jpg; https://example.invalid/folio")
+        checked = self.audit("--verify-local-files")
+        self.assertFalse(checked["warnings"] or checked["errors"])
+        self.assertEqual(checked["summary"]["local_files"]["matched"], 1)
+
+        (self.case / "full.jpg").write_bytes(b"edited page")
+        changed = self.audit("--verify-local-files")
+        self.assertEqual(changed["errors"], [])
+        self.assertEqual(changed["summary"]["local_files"]["unattributed"], 1)
+        self.assertIn("A-0001", changed["warnings"][0])
+        self.assertIn("2 из 2", changed["warnings"][0])
+
+        for name in ("crop.jpg", "full.jpg"):
+            (self.case / name).unlink()
+        missing = self.audit("--verify-local-files")
+        self.assertEqual(missing["summary"]["local_files"]["unavailable"], 1)
+
+    def test_single_local_entry_before_links_is_the_hash_referent(self):
+        page = self.case / "page.jpg"
+        page.write_bytes(b"page")
+        self.append("artifact-register.csv", ARTIFACT.format(id="A-0001", group="G1", claims=""))
+        self.update_row("artifact-register.csv", "A-0001", sha256=hashlib.sha256(b"page").hexdigest(),
+                        source_url_or_path="page.jpg; https://example.invalid/a; https://example.invalid/b")
+        self.assertEqual(self.audit("--verify-local-files")["summary"]["local_files"]["matched"], 1)
+        page.write_bytes(b"changed")
+        changed = self.audit("--verify-local-files")
+        self.assertEqual(changed["summary"]["local_files"]["mismatched"], 1)
+        self.assertIn("page.jpg", changed["errors"][0])
+
+    def test_snapshot_hash_referent_is_not_widened_to_listed_files(self):
+        (self.case / "a.bin").write_bytes(b"other")
+        (self.case / "b.bin").write_bytes(b"expected bytes")
+        digest = hashlib.sha256(b"expected bytes").hexdigest()
+        self.append("artifact-register.csv", ARTIFACT.format(id="A-0001", group="G1", claims=""))
+        self.update_row("artifact-register.csv", "A-0001", sha256=digest, source_url_or_path="a.bin; b.bin",
+                        access_notes="source_key=synthetic; snapshot=missing.json; sha256_of=snapshot")
+        checked = self.audit("--verify-local-files")
+        self.assertEqual(checked["summary"]["local_files"]["unavailable"], 1)
+        self.assertEqual(checked["summary"]["local_files"]["matched"], 0)
+
+    def test_url_first_and_sparse_lists_still_check_the_local_copy(self):
+        page = self.case / "page.bin"
+        page.write_bytes(b"page")
+        self.append("artifact-register.csv", ARTIFACT.format(id="A-0001", group="G1", claims=""))
+        digest = hashlib.sha256(b"page").hexdigest()
+        for locator in ("https://example.invalid/item; page.bin",
+                        "https://example.invalid/item ; page.bin",
+                        "; page.bin; ; page.bin; https://example.invalid/item; "):
+            with self.subTest(locator=locator):
+                self.update_row("artifact-register.csv", "A-0001", sha256=digest,
+                                source_url_or_path=locator)
+                checked = self.audit("--verify-local-files")
+                self.assertEqual(checked["summary"]["local_files"]["matched"], 1)
+                self.assertFalse(checked["errors"] or checked["warnings"])
+        page.write_bytes(b"changed")
+        self.assertEqual(self.audit("--verify-local-files")["summary"]["local_files"]["mismatched"], 1)
+
+    def test_uri_semicolons_do_not_name_local_files(self):
+        (self.case / "parameter").write_bytes(b"same bytes")
+        self.append("artifact-register.csv", ARTIFACT.format(id="A-0001", group="G1", claims=""))
+        self.update_row("artifact-register.csv", "A-0001", sha256=hashlib.sha256(b"same bytes").hexdigest(),
+                        source_url_or_path="https://example.invalid/item;parameter")
+        checked = self.audit("--verify-local-files")
+        self.assertEqual(checked["summary"]["local_files"]["skipped"], 1)
+        self.assertFalse(checked["errors"] or checked["warnings"])
+
+    def test_literal_semicolon_filename_and_explicit_path_are_not_widened(self):
+        literal = self.case / "full; crop.bin"
+        literal.write_bytes(b"full")
+        (self.case / "crop.bin").write_bytes(b"crop")
+        self.append("artifact-register.csv", ARTIFACT.format(id="A-0001", group="G1", claims=""))
+        self.update_row("artifact-register.csv", "A-0001", sha256=hashlib.sha256(b"crop").hexdigest(),
+                        source_url_or_path=literal.name)
+        checked = self.audit("--verify-local-files")
+        self.assertEqual(checked["summary"]["local_files"]["mismatched"], 1)
+        self.assertEqual(checked["summary"]["local_files"]["matched"], 0)
+
+        path = self.case / "artifact-register.csv"
+        with path.open(encoding="utf-8", newline="") as handle:
+            reader = csv.DictReader(handle)
+            fields, rows = reader.fieldnames + ["local_path"], list(reader)
+        rows[0].update(local_path="missing.bin", source_url_or_path="full; crop.bin")
+        with path.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(rows)
+        checked = self.audit("--verify-local-files")
+        self.assertEqual(checked["summary"]["local_files"]["unavailable"], 1)
+        self.assertEqual(checked["summary"]["local_files"]["matched"], 0)
 
     def test_checksum_target_keeps_drive_and_colon_paths_local(self):
         for locator in ("C://scans/page.bin", r"C:\scans\page.bin", "scan:page.bin"):

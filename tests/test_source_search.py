@@ -283,6 +283,272 @@ class GwarTests(unittest.TestCase):
             self.assertFalse(result["coverage"]["complete"])
             self.assertEqual(result["cards"], 1)
 
+    def test_documents_cli_queries_documents_builder_and_registers(self):
+        doc_hit = {
+            "_index": "gwar_document_2023_08_16",
+            "_type": "document",
+            "_id": "51538784",
+            "_source": {
+                "document_name": "Реляция о бое 2-й Гренадерской дивизии под Тарнавкой 24-27 августа 1914 года",
+                "document_type": "Реляции",
+                "document_number": None,
+                "document_author": "2-я гренадерская дивизия",
+                "archive": "Российский Государственный Военно-исторический архив",
+                "fund_num": "2325",
+                "inventory_num": "2",
+                "deal_num": "334",
+                "document_date": "1914-08-27",
+                "document_date_from": "1914-08-27",
+                "document_date_to": "1914-08-27",
+            },
+        }
+        client = FakeClient(lambda path, body, as_json:
+                            "public page" if not as_json else {"hits": {"total": 1, "hits": [doc_hit]}})
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "docs.json"
+            with patch.object(gwar, "source_client", return_value=client) as make_client:
+                code = gwar.main([
+                    "documents", "--query", "Реляция о бое 2-й Гренадерской дивизии под Тарнавкой",
+                    "--fond", "2325", "--opis", "2", "--delo", "334", "--out", str(out),
+                ])
+            self.assertEqual(code, 0)
+            make_client.assert_called_with("/documents/")
+            self.assertEqual(client.calls[0], ("/documents/", None, False))
+            path, body, _ = client.calls[-1]
+            self.assertEqual(path, "/gt_data/?builder=Documents")
+            self.assertEqual(body["builderType"], "Documents")
+            self.assertEqual(body["indices"], ["gwar_document"])
+            self.assertEqual(body["entities"], ["document"])
+            self.assertEqual(body["queryFields"], {
+                "document_name": "Реляция о бое 2-й Гренадерской дивизии под Тарнавкой",
+                "fund": "2325", "opis": "2", "box": "334",
+            })
+            saved = common.read_json(out)
+            self.assertEqual(saved["builder"], "Documents")
+            item, = register_search.gwar_items(saved)
+            self.assertEqual(item["source_title"],
+                             "GWAR — Реляция о бое 2-й Гренадерской дивизии под Тарнавкой 24-27 августа 1914 года")
+            self.assertEqual(item["source_url_or_path"], "https://gwar.mil.ru/documents/view/?id=51538784")
+            self.assertEqual(item["repository_or_archive"],
+                             "GWAR; Российский Государственный Военно-исторический архив")
+            self.assertEqual(item["record_date"], "1914-08-27")
+            self.assertIn("2325", item["archival_reference"])
+            self.assertIn("334", item["archival_reference"])
+            self.assertIn("Реляции", item["archival_reference"])
+            with self.assertRaises(common.SourceError):
+                gwar.places([(str(out), saved)])
+            with self.assertRaises(common.SourceError):
+                gwar.surnames([(str(out), saved)])
+            stripped = {key: value for key, value in saved.items() if key != "builder"}
+            with self.assertRaises(common.SourceError):
+                gwar.places([(str(out), stripped)])
+            missing_parent = Path(tmp) / "no-parent"
+            with patch.object(gwar, "source_client", side_effect=AssertionError("must fail before client")), \
+                    patch("sys.stderr", new_callable=io.StringIO):
+                self.assertEqual(gwar.main(["documents", "--out", str(missing_parent / "empty.json")]), 1)
+            self.assertFalse(missing_parent.exists())
+
+            alias_out = Path(tmp) / "docs-alias.json"
+            with patch.object(gwar, "source_client", return_value=client):
+                self.assertEqual(gwar.main(["documents", "--text", "Условный приказ", "--out", str(alias_out)]), 0)
+            self.assertEqual(client.calls[-1][1]["queryFields"], {"document_name": "Условный приказ"})
+
+            fallback_doc = {
+                "_index": "gwar_document_2023_08_16", "_type": "document", "_id": "doc-77002",
+                "_source": {
+                    "document_date": None,
+                    "document_date_from": "1916-01-10",
+                    "document_date_to": "1916-01-20",
+                    "fund_num": "716",
+                },
+            }
+            fb_item, = register_search.gwar_items({"hits": [fallback_doc], "captured_at": "2026-12-08T00:00:00+00:00"})
+            self.assertEqual(fb_item["source_title"], "GWAR — doc-77002")
+            self.assertEqual(fb_item["source_url_or_path"], "https://gwar.mil.ru/documents/")
+            self.assertEqual(fb_item["repository_or_archive"], "GWAR; архив оригинала уточнить")
+            self.assertEqual(fb_item["record_date"], "1916-01-10..1916-01-20")
+            self.assertIn("716", fb_item["archival_reference"])
+
+            case_dir = Path(tmp) / "case"
+            subprocess.run([sys.executable, str(SCRIPTS / "init_case.py"), "--case-dir", str(case_dir),
+                            "--research-question", "Найти документ условного полка"], check=True, capture_output=True)
+            reg = register_search.register(case_dir, out, "Проверить документы полка")
+            self.assertEqual(reg["added_artifacts"], 1)
+            self.assertEqual((reg["claims_created"], reg["persons_created"], reg["relationships_created"]), (0, 0, 0))
+            self.assertEqual(register_search.register(case_dir, out, "Повторный импорт")["added_artifacts"], 0)
+            with (case_dir / "artifact-register.csv").open(encoding="utf-8-sig") as handle:
+                artifact, = list(csv.DictReader(handle))
+            self.assertEqual((artifact["originality"], artifact["directness"], artifact["status"]),
+                             ("index", "lead-only", "lead-only"))
+            with (case_dir / "claims-register.csv").open(encoding="utf-8-sig") as handle:
+                self.assertEqual(list(csv.DictReader(handle)), [])
+            audit = subprocess.run([sys.executable, str(SCRIPTS / "audit_evidence.py"),
+                                    "--case-dir", str(case_dir), "--verify-local-files"],
+                                   capture_output=True, encoding="utf-8")
+            self.assertEqual(audit.returncode, 0, audit.stdout + audit.stderr)
+
+    def test_blank_query_values_are_rejected_before_any_request(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for argv in (["documents", "--query", "  ", "--out", str(Path(tmp) / "docs.json")],
+                         ["documents", "--query", " ", "--fond", "\t", "--out", str(Path(tmp) / "docs.json")],
+                         ["search", "--surname", " ", "--out", str(Path(tmp) / "people.json")]):
+                with patch.object(gwar, "source_client", side_effect=AssertionError("must fail before client")), \
+                        patch("sys.stderr", new_callable=io.StringIO):
+                    self.assertEqual(gwar.main(argv), 1, argv)
+        client = FakeClient(lambda path, body, as_json:
+                            "public page" if not as_json else {"hits": {"total": 0, "hits": []}})
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(gwar, "source_client", return_value=client):
+                self.assertEqual(gwar.main(["documents", "--query", "  Условный приказ ", "--fond", " ",
+                                            "--out", str(Path(tmp) / "docs.json")]), 0)
+            self.assertEqual(client.calls[-1][1]["queryFields"], {"document_name": "Условный приказ"})
+
+    def test_reindexed_document_reuses_artifact_only_for_same_content(self):
+        def doc(index, name="Условный приказ по полку"):
+            return {"_index": index, "_type": "document", "_id": "990001",
+                    "_source": {"document_name": name, "fund_num": "9999", "deal_num": "1"}}
+
+        def capture(path, hit):
+            common.save_json(path, {"source": "gwar", "builder": "Documents", "captured_at": "2026-12-10T00:00:00+00:00",
+                                    "hits": [hit], "coverage": {"complete": True}, "query": {"fund": "9999"}})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = Path(tmp) / "case"
+            subprocess.run([sys.executable, str(SCRIPTS / "init_case.py"), "--case-dir", str(case_dir),
+                            "--research-question", "Найти условный приказ"], check=True, capture_output=True)
+            first, moved, edited = (Path(tmp) / name for name in ("a.json", "b.json", "c.json"))
+            capture(first, doc("gwar_document_2023_08_16"))
+            capture(moved, doc("gwar_document_2027_01_05"))
+            capture(edited, doc("gwar_document_2027_01_05", "Условный приказ по полку, исправленный"))
+            original = register_search.register(case_dir, first, "Первый импорт")
+            self.assertEqual(original["added_artifacts"], 1)
+            again = register_search.register(case_dir, moved, "После переиндексации")
+            self.assertEqual((again["added_artifacts"], again["artifact_ids"]), (0, original["artifact_ids"]))
+            with (case_dir / "artifact-register.csv").open(encoding="utf-8-sig") as handle:
+                reused, = list(csv.DictReader(handle))
+            self.assertIn("reindexed_as=gwar_document_2027_01_05|document|990001", reused["access_notes"])
+            (case_dir / reused["access_notes"].split("snapshot=")[1].split(";")[0]).unlink()
+            rerun = register_search.register(case_dir, moved, "Повтор по ключу")
+            self.assertEqual((rerun["added_artifacts"], rerun["artifact_ids"]), (0, original["artifact_ids"]))
+            changed = register_search.register(case_dir, edited, "Изменённое описание")
+            self.assertEqual(changed["added_artifacts"], 1)
+            with (case_dir / "artifact-register.csv").open(encoding="utf-8-sig") as handle:
+                self.assertEqual(len(list(csv.DictReader(handle))), 2)
+
+    def test_reindexed_document_lookup_rejects_unsafe_or_ambiguous_snapshots(self):
+        def hit(index):
+            return {"_index": index, "_type": "document", "_id": "990002",
+                    "_source": {"document_name": "Условная ведомость", "fund_num": "9998"}}
+
+        def capture(path, value):
+            common.save_json(path, {"source": "gwar", "builder": "Documents", "captured_at": "2026-12-10T00:00:00+00:00",
+                                    "hits": [value], "coverage": {"complete": True}, "query": {"fund": "9998"}})
+
+        def rows(case_dir):
+            with (case_dir / "artifact-register.csv").open(encoding="utf-8-sig") as handle:
+                return list(csv.DictReader(handle))
+
+        def rewrite(case_dir, rows_):
+            with (case_dir / "artifact-register.csv").open("w", encoding="utf-8-sig", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=list(rows_[0]))
+                writer.writeheader()
+                writer.writerows(rows_)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            first, second, third = (Path(tmp) / name for name in ("a.json", "b.json", "c.json"))
+            capture(first, hit("gwar_document_2023_08_16"))
+            capture(second, hit("gwar_document_2025_02_01"))
+            capture(third, hit("gwar_document_2027_01_05"))
+            for label, tamper in (("outside", "outside"), ("edited", "edited"), ("different_record", "different_record"), ("ambiguous", None)):
+                case_dir = Path(tmp) / label
+                subprocess.run([sys.executable, str(SCRIPTS / "init_case.py"), "--case-dir", str(case_dir),
+                                "--research-question", "Найти условную ведомость"], check=True, capture_output=True)
+                register_search.register(case_dir, first, "Первый импорт")
+                if tamper == "outside":
+                    row, = rows(case_dir)
+                    stored = row["access_notes"].split("snapshot=")[1].split(";")[0]
+                    copy = Path(tmp) / f"{label}-outside.json"
+                    copy.write_bytes((case_dir / stored).read_bytes())
+                    row["access_notes"] = row["access_notes"].replace("snapshot=" + stored, "snapshot=../" + copy.name)
+                    rewrite(case_dir, [row])
+                elif tamper == "edited":
+                    row, = rows(case_dir)
+                    stored = case_dir / row["access_notes"].split("snapshot=")[1].split(";")[0]
+                    stored.write_text(stored.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+                elif tamper == "different_record":
+                    row, = rows(case_dir)
+                    stored = case_dir / row["access_notes"].split("snapshot=")[1].split(";")[0]
+                    snapshot = common.read_json(stored)
+                    earlier = snapshot["record"]
+                    earlier["_id"] = "990003"
+                    snapshot["source_record_id"] = gwar.hit_key(earlier)
+                    common.save_json(stored, snapshot)
+                    row["sha256"] = register_search.sha256_file(stored)
+                    rewrite(case_dir, [row])
+                else:
+                    # Two earlier artifacts of one document, as registered before this check existed.
+                    with patch.object(register_search, "previous_gwar_document", return_value=[]):
+                        register_search.register(case_dir, second, "Второй импорт без проверки")
+                result = register_search.register(case_dir, third, "После переиндексации")
+                self.assertEqual(result["added_artifacts"], 1, label)
+                if tamper is None:
+                    newest = rows(case_dir)[-1]
+                    self.assertIn("A-0001, A-0002", newest["reliability_notes"])
+                    self.assertIn("not merged automatically", newest["reliability_notes"])
+
+    def test_blank_volost_and_legacy_checkpoint_resume(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(gwar, "source_client", side_effect=AssertionError("must fail before client")), \
+                    patch("sys.stderr", new_callable=io.StringIO):
+                self.assertEqual(gwar.main(["volost", "--volost", " ", "--gubernia", "Условная",
+                                            "--out", str(Path(tmp) / "v.json")]), 1)
+
+        def handler(path, body, as_json):
+            if not as_json:
+                return "public page"
+            start, size = body["from"], body["size"]
+            hits = [{"_index": "gwar_document_2023_08_16", "_type": "document", "_id": str(i),
+                     "_source": {"document_name": f"Приказ {i}"}} for i in range(start, min(2, start + size))]
+            return {"hits": {"total": 2, "hits": hits}}
+
+        client = FakeClient(handler)
+        with tempfile.TemporaryDirectory() as tmp:
+            checkpoint = Path(tmp) / "docs.json"
+            # A checkpoint started by an earlier version with the untrimmed value.
+            gwar.collect(client, {"document_name": " Приказ "}, ["document"], 1, checkpoint, builder="Documents")
+            with patch.object(gwar, "source_client", return_value=client):
+                self.assertEqual(gwar.main(["documents", "--query", " Приказ ", "--max-records", "2",
+                                            "--out", str(checkpoint)]), 0)
+            saved = common.read_json(checkpoint)
+            self.assertTrue(saved["coverage"]["complete"])
+            self.assertEqual(saved["query"], {"document_name": " Приказ "})
+            self.assertEqual(client.calls[-1][1]["queryFields"], {"document_name": " Приказ "})
+            with patch.object(gwar, "source_client", return_value=client), \
+                    patch("sys.stderr", new_callable=io.StringIO):
+                self.assertEqual(gwar.main(["documents", "--query", "Другой", "--out", str(checkpoint)]), 1)
+
+    def test_documents_checkpoint_resumes_and_rejects_builder_mismatch(self):
+        def make_doc(number):
+            return {"_index": "gwar_document_2023_08_16", "_type": "document", "_id": str(number),
+                    "_source": {"document_name": f"Документ {number}", "fund_num": "2325"}}
+
+        def handler(path, body, as_json):
+            if not as_json:
+                return "public page"
+            start, size = body["from"], body["size"]
+            return {"hits": {"total": 2, "hits": [make_doc(i) for i in range(start, min(2, start + size))]}}
+
+        client = FakeClient(handler)
+        with tempfile.TemporaryDirectory() as tmp:
+            checkpoint = Path(tmp) / "docs.json"
+            first = gwar.collect(client, {"fund": "2325"}, ["document"], 1, checkpoint, builder="Documents")
+            self.assertFalse(first["coverage"]["complete"])
+            second = gwar.collect(client, {"fund": "2325"}, ["document"], 2, checkpoint, builder="Documents")
+            self.assertTrue(second["coverage"]["complete"])
+            self.assertEqual(len(second["hits"]), 2)
+            with self.assertRaises(common.SourceError):
+                gwar.collect(client, {"fund": "2325"}, ["document"], 2, checkpoint, builder="Heroes")
+
 
 class RegistrationTests(unittest.TestCase):
     def setUp(self):
@@ -788,6 +1054,23 @@ class HttpAndCliTests(unittest.TestCase):
                 self.assertEqual(opened.call_count, 1)
                 self.assertNotIn("synthetic-secret", str(caught.exception))
 
+    def test_error_responses_are_closed(self):
+        class CloseError(io.BytesIO):
+            def close(self):
+                super().close()
+                raise OSError("close failed")
+
+        client = common.SourceClient(gwar.BASE, interval=0)
+        for body_type in (io.BytesIO, CloseError):
+            with self.subTest(body=body_type.__name__):
+                body = body_type(b"error page")
+                error = urllib.error.HTTPError(gwar.BASE, 404, "missing", {}, body)
+                with patch.object(client.opener, "open", side_effect=error):
+                    with self.assertRaises(common.SourceError) as caught:
+                        client.request("/test")
+                self.assertEqual(caught.exception.status, 404)
+                self.assertTrue(body.closed)
+
     def test_transport_failures_give_clear_errors(self):
         class Response:
             def __init__(self, data=b"{}", error=None):
@@ -854,6 +1137,57 @@ class HttpAndCliTests(unittest.TestCase):
                 patch.object(common.time, "sleep"):
             self.assertEqual(client.request("/test"), {"ok": 1})
         self.assertEqual(opened.call_count, 2)
+
+    def test_empty_http_200_json_response_retries_while_non_json_stops(self):
+        class Response:
+            def __init__(self, data, status=200):
+                self.data = data
+                self.status = status
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                pass
+            def read(self, *args):
+                return self.data
+
+        client = common.SourceClient(gwar.BASE, interval=0)
+        with patch.object(client.opener, "open", side_effect=lambda *a, **k: Response(b"  \n")) as opened, \
+                patch.object(common.time, "sleep"):
+            with self.assertRaises(common.SourceError) as caught:
+                client.request("/test")
+        self.assertEqual(opened.call_count, 3)
+        self.assertTrue(caught.exception.retryable)
+
+        with patch.object(client.opener, "open", side_effect=[Response(b""), Response(b'{"ok": 1}')]) as opened, \
+                patch.object(common.time, "sleep"):
+            self.assertEqual(client.request("/test"), {"ok": 1})
+        self.assertEqual(opened.call_count, 2)
+
+        with patch.object(client.opener, "open", return_value=Response(b"", status=204)) as opened, \
+                patch.object(common.time, "sleep"), self.assertRaises(common.SourceError):
+            client.request("/test")
+        self.assertEqual(opened.call_count, 1)
+
+        with patch.object(client.opener, "open", side_effect=lambda *a, **k: Response(b"plain text error")) as opened, \
+                patch.object(common.time, "sleep"):
+            with self.assertRaises(common.SourceError) as caught:
+                client.request("/test")
+        self.assertEqual(opened.call_count, 1)
+        self.assertFalse(caught.exception.retryable)
+
+        with patch.object(client.opener, "open", side_effect=lambda *a, **k: Response(b"")) as opened, \
+                patch.object(common.time, "sleep"):
+            self.assertEqual(client.request("/test", as_json=False), "")
+        self.assertEqual(opened.call_count, 1)
+
+        for payload in (b"<html>login</html>", b'<div class="smartcaptcha"></div>'):
+            with patch.object(client.opener, "open", side_effect=lambda *a, p=payload, **k: Response(p)) as opened, \
+                    patch.object(common.time, "sleep"):
+                with self.assertRaises(common.SourceError) as caught:
+                    client.request("/test")
+            self.assertEqual(opened.call_count, 1)
+            self.assertEqual(caught.exception.status, 403)
+            self.assertFalse(caught.exception.retryable)
 
     def test_short_retry_after_waits_once_and_long_or_429_stops(self):
         def busy(seconds, status=503):
