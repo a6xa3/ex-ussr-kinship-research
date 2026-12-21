@@ -26,7 +26,7 @@ The skill uses English instructions to save tokens. **The agent replies and writ
 - **Institutional requests.** Draft and, when authorized, send focused requests to archives, libraries, universities and museums using available email or official web tools. If needed, offer a supported mail integration or a ready-to-send letter. Record the outcome, avoid duplicate sends and treat replies as evidence. See [correspondence guidance](references/correspondence.md).
 - **Archive request form.** An anonymized [CANO vital-record request template](assets/cano-vital-record-request.template.docx) preserves the supplied form's layout for an editable case copy. Verify the archive's current form and submission requirements before use.
 - **Government services.** Choose an official civil-registration or archive request route, checking eligibility and how the result is delivered ([government portals](references/government-portals.md)).
-- **Final report.** A complete HTML report is the default deliverable, with each relationship laid out edge by edge, contradictions, failed searches and concrete next steps. PDF is an optional export only when you explicitly request it.
+- **Final report.** A complete HTML report is the default deliverable, with each relationship laid out edge by edge, contradictions, failed searches and concrete next steps. A PDF version is built from the same HTML by default.
 - **Targeted indexed-record research.** Find relevant FamilySearch books by place or DGS through an existing lawful browser session, view specific records, and retain only evidence fragments permitted by the source. Local helpers search relatives, witnesses and name variants in saved fragments, preserving their context and file checksums. [Workflow and coverage limits](references/familysearch-indexes.md).
 - **Local table indexes.** Search user-supplied CSV and XLSX tables using explicit name variants, and group rows by selected fields for review. Results retain file hash and row locations and do not establish identities or relationships. XLSX support requires optional `openpyxl` and `defusedxml`. [Instructions and limitations](references/table-indexes.md).
 - **Connected FamilySearch MCP.** Use a connected server for structured searches, profiles, relatives and sources, and authorized tree changes with explicit scope and read-back. Keep indexed search separate from unindexed scan reading, and check the connector's actual browser, privacy and write capabilities. [Workflow and access limits](references/familysearch-mcp.md).
@@ -76,15 +76,15 @@ python3 scripts/audit_evidence.py --case-dir ~/kinship-cases/my-case            
 `--force`. Git ignores common legacy case-folder names as an additional safeguard;
 check staged files before contributing, especially if moving an existing case.
 
-The agent prepares a complete HTML report, for example `my-case/report.html`, using `assets/report.template.html` or its existing tools. The default editorial layout puts a family tree in the header, with relationship evidence one click away, readable multilingual system-font fallbacks, and layouts for small screens and print. The tree follows the available evidence; missing relatives do not delay the report. Open it directly in a browser or share the HTML with its local images. Short answers may remain text or Markdown; an explicitly requested format takes precedence. A family-facing report does not imply PDF.
+The agent prepares a complete HTML report, for example `my-case/report.html`, using `assets/report.template.html` or its existing tools. The default editorial layout puts a family tree in the header, with relationship evidence one click away, readable multilingual system-font fallbacks, and layouts for small screens and print. The tree follows the available evidence; missing relatives do not delay the report. Open it directly in a browser or share the HTML with its local images. Short answers may remain text or Markdown; an explicitly requested format takes precedence.
 
-Only when you explicitly request PDF, the agent can export the same HTML:
+By default the agent also builds a PDF from the same HTML:
 
 ```bash
 python3 scripts/build_pdf.py --html ~/kinship-cases/my-case/report.html --out ~/kinship-cases/my-case/report.pdf
 ```
 
-This optional export needs Chrome, Chromium or Edge installed (or `CHROME_PATH`). With `--png-dir` it also renders pages to PNG for review if `pypdfium2` is available. HTML delivery needs no PDF renderer.
+The PDF export needs Chrome, Chromium or Edge installed (or `CHROME_PATH`). With `--png-dir` it also renders pages to PNG for review if `pypdfium2` is available. HTML delivery needs no PDF renderer.
 
 For PDF export, use static HTML with local or embedded images. The exporter rejects active HTML and network image sources; source links remain clickable. A failed render preserves any existing output PDF.
 
@@ -159,7 +159,7 @@ references/
   familysearch-mcp.md            connected tools, structured reads, scoped writes and verification
   ww1-search.md                  GWAR WWI person/locality search and source-image locators
   gedcom.md                      portable family-tree exports with sources and evidence notes
-  reporting.md                   standalone HTML layout, SVG kinship charts and optional PDF export
+  reporting.md                   standalone HTML layout, SVG kinship charts and PDF export
 assets/                          case intake, CSV registers, final report template,
                                  photos README template, research-state template, HTML report template (report.template.html),
                                  example ЦАНО vital-record request (cano-vital-record-request.template.docx)
