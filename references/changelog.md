@@ -1,5 +1,92 @@
 # Release history
 
+## 1.81.0 — 2026-12-20
+
+- Compare facing pages of a parish register in paired crops. Check the row against both originals before linking sponsors or sureties to an entry. ([#545](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/545))
+
+## 1.80.0 — 2026-12-19
+
+- Use New York City birth index cards to find census leads by address. Check the certificate for street discrepancies and distinguish birthplace from residence. ([#403](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/403))
+- Separate emigration, arrival and continuous residence on US naturalization papers. Compare each claim with the period the witnesses could attest. ([#405](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/405))
+- Compare both sides of individual census cards and keep disputed household links separate from stated relationships. ([#412](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/412))
+- Check whether registers for a place and year span several inventories. Limit negative findings to the descriptions searched. ([#542](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/542))
+- Verify the years of both entries when records appear to disagree by a year. Use dated pages within the same section when an entry lacks a year. ([#543](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/543))
+
+## 1.79.0 — 2026-12-17
+
+- Check for separated households with the same surname in revision returns. Record unread frames and follow signs of a family split across settlements. ([#539](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/539))
+- Check which roles a name index includes before drawing conclusions about missing witnesses, godparents or people in marginal notes. ([#540](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/540))
+
+## 1.78.0 — 2026-12-16
+
+- Search Vilna Commission inventories under estate and folwark headings. Match village names across Polish and Cyrillic spellings before expanding OCR. Compare households with nearby revision lists and check whether details were copied before counting independent evidence. ([#536](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/536))
+
+## 1.77.0 — 2026-12-14
+
+- Search several catalogue routes together, exclude quarantined entries and rank leads by record type or year. Preserve gaps, competing identities and differences between copies in concise reports. Offer compact GEDCOM inventory JSON. ([#532](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/532))
+- Match complete archival references in search logs with `--exact-reference`. Keep substring searches and person-specific context available. ([#529](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/529))
+- Update interview questions as evidence arrives. Prioritize questions that distinguish competing families, keep unanswered parts and preserve testimony separately. ([#530](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/530))
+- Read selected coverage checklists together with their general guidance. Consider historical Belarusian, Ukrainian and cross-border routes when choosing records. ([#531](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/531))
+- Batch GEDCOM source checks with `--review` for JSON Lines. Check counts and limitations before reusing a complete result for unchanged input and scope. ([#533](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/533))
+- Trace interwar Bessarabian leads in Romanian gazettes. Check local macOS OCR against page images and document permitted Commons previews as derivatives. ([#534](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/534))
+
+## 1.76.0 — 2026-12-13
+
+- Review selected, contextual and unassigned searches across private CSV logs. Keep UTF-8 output on Windows and distinguish leads from verified coverage. ([#523](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/523))
+- Put catalogue-wide verification notes under their own heading so they apply beyond quarantined sources. ([#519](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/519))
+- Shorten the core instructions and link specialized procedures from the reference map. Restore the plan and registers after context compaction. ([#520](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/520))
+- Recover broken Periodika links through phrase searches and publication filters, then verify the article on the scan. ([#522](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/522))
+- Trace old and new archive references separately for a file and its enclosures. Test a partial transfer in a fictional case. ([#524](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/524))
+- List source leads from selected records in a supplied GEDCOM file without opening links or writing to the tree. Keep diagnostics private and flag incomplete input. ([#525](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/525))
+- Find Belarusian and Ukrainian collections by historical jurisdiction. Check parish and inventory boundaries, use the new Janka address and distinguish a Duck Inspector title search from a lookup by archival reference. ([#526](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/526))
+- Add offline exercises and rubrics for following tree citations and choosing regional sources with incomplete coverage. ([#527](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/527))
+
+## 1.75.0 — 2026-12-12
+
+- Query private CSV registers across cases with an optional SQLite snapshot. Trace supporting and conflicting evidence, missing links and Cyrillic text. Preserve concurrent first writes and refuse hard-linked databases or sidecars. Rebuilds restore private permissions on POSIX and use directory access controls on Windows. ([#480](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/480))
+- Compare overlapping parish registers entry by entry and report a range when an unresolved match affects the event count. ([#511](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/511))
+- Test whether correcting a parish book’s dates reopens unsearched years while preserving prior transcriptions and independent checks. ([#512](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/512))
+- Report unreadable search logs as audit errors and withhold the list of unlinked artifacts when log coverage is incomplete. Clarify broad search targets and evidence for GEDCOM partner fields. Add archive routes for the Vytegra area and compare copy costs with and without a folio reference. ([#513](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/issues/513))
+- Check for residual public profiles, duplicates and changed match decisions after an authorized GEDCOM import. ([#514](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/issues/514))
+- Test competing identities in surname-free revision lists when owners, recruitment notes or spouses differ across records. ([#515](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/issues/515))
+
+## 1.74.0 — 2026-12-11
+
+- Add the Kuzbass parish-book collection as a research route and clarify grouped catalog searches and coverage in Krasnoyarsk, Tomsk and Yandex. ([#504](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/504), [#505](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/505))
+- Preserve existing register line endings and UTF-8 BOMs when appending or rewriting CSV. Keep case templates LF across Git checkouts and read piped JSON as UTF-8 in the optional register append helper. ([#506](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/506), [#507](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/507))
+- Correct reference headings, make installed-script examples easier to run from other folders, and update the English README layout. ([#508](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/508))
+- Cancel superseded PR test runs, bound job runtime and test optional packages on Windows. Close HTTP error responses while retaining status and retry behavior. ([#509](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/509))
+
+## 1.73.0 — 2026-12-11
+
+- Document dated locality and jurisdiction evidence for migration, group coordination when sharing or correcting transcriptions, and focused lookup in existing local case files. ([#488](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/488), [#490](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/490), [#491](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/491), [#492](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/492))
+- Clarify child counts, resettlement plot locators, and uneven prewar court holdings. Add regional guides for St. Petersburg maritime research and Russian Mennonite and German family lines, with source and access qualifications. ([#486](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/486), [#493](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/493), [#494](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/494), [#499](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/499))
+- Accept an optional explicit GEDCOM-to-register ID map and show the register rows and recorded sources behind discrepancies. ([#489](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/489))
+- Audit selected branch reports and search-log parts while preserving default paths. Provide an optional register append helper that shares ID allocation and locking with source-search registration. ([#478](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/issues/478), [#495](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/495), [#500](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/500))
+- Move report rendering details into a linked reference and add an offline synthetic exercise for resuming a case. ([#409](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/issues/409), [#497](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/497), [#498](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/498))
+- Reject blank GWAR queries, preserve older checkpoints, and reuse a registered document after reindexing when an unchanged local snapshot verifies the original identity and matches the new document fields. ([#501](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/501))
+
+## 1.72.0 — 2026-12-10
+
+- Search the public GWAR document catalogue by title and call number. Register results as leads with the catalogue locator, and keep existing card checkpoints compatible. ([#470](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/470))
+- Document SVG chart options, defaults and output paths in the English README. ([#477](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/477))
+- Clarify comparison of proposed parents, jurisdiction and age checks for household lists, and family searches in existing transcriptions. Add fictional examples of these decisions. ([#483](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/483), [#484](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/484), [#485](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/485))
+- Record branch-specific plan and register coverage when resuming long cases. Add dated resettlement plot leads and a civil-act declarant check. ([#478](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/issues/478), [#486](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/486))
+
+## 1.71.0 — 2026-12-08
+
+- Add regional routes to Roman Catholic parish records in historical Lithuanian–Belarusian lands and to Lutheran and Reformed records for Black Sea German colonies. Distinguish parish books, consistory copies, transcriptions and item-level access. ([#465](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/465), [#466](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/466), [#463](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/issues/463))
+- Add Transcarpathian and Hungarian archive leads, Kyiv civil-registration routes and a broader query option after a material filtered zero in Yandex Archive Search. Point the RGADA description and PDF search to the official archive site. ([#469](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/469), [#468](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/468), [#474](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/474), [#475](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/475))
+- Verify local files in locator lists while preserving explicit checksum targets. Retry bounded empty HTTP 200 responses where JSON is expected. ([#467](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/467), [#471](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/471))
+- Clarify how to find records that can connect a known person to a candidate family. Add optional fictional offline exercises and rubrics for assessing agent behaviour. ([#472](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/472), [#473](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/473))
+
+## 1.70.0 — 2026-12-07
+
+- Limit each optional report read to 16 MiB and require regular files without symlinks. Check chart output directories and anchor chart writes to the opened directory on supported POSIX systems. The portable fallback needs a trusted output parent when paths can change concurrently. ([#458](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/issues/458))
+- Run skill scripts from their installed directory paths and find catalogue entries with focused searches. Keep English message assertions independent of the test machine’s locale. ([#460](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/460), [#459](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/459))
+- Reuse case records filed under other participants. Describe recognition and verification when sharing a machine-read index at the user’s request. Use known-entry controls for recognition misses and verify leads from OCR of scanned inventories. ([#456](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/456), [#457](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/457), [#462](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/462))
+- Add verified St Petersburg archive routes for Catholic extracts and clarify FamilySearch collection labels, film access and exact patronymic searches. ([#455](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/455), [#461](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/461))
+
 ## 1.69.0 — 2026-12-06
 
 - Import saved FamilySearch GEDCOM X records locally with source identifiers and provenance. Prefer structured place search for locality catalogues. ([#448](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/448), [#434](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/issues/434), [#453](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/issues/453))
