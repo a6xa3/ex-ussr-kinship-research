@@ -191,6 +191,7 @@ Use explainable statuses without numeric “truth percentages”:
 1. Compare names with dates, places, relatives, occupations, addresses, estate/status, denomination, witnesses, military unit and migration route. For namesakes, expand the relevant cluster to distinguish candidates or test a link (spouses, parents, children, siblings, godparents, witnesses, neighbors).
 2. Keep competing candidates separate. Cite details linking both sides and explain what distinguishes the namesake (a shared spouse’s given name may fit both). Leave unresolved choices open. Record grounds for each `person_id` merge or split.
 3. Sharing a household does not establish biological kinship.
+4. Проверять хронологию фамилии (девичья или брачная на дату события), социальную/профессиональную среду и происхождение раскрытого имени: если современный каталог или пересказ раскрывает инициал в полное имя без прижизненного подтверждения, искать прижизненную форму с инициалом и реальных носителей в той же среде; неподтверждённые и ложные совпадения исключать без привязки к карточке родственника (`references/evidence-protocol.md`, раздел «Identity resolution»).
 
 ## Step 9. Test the kinship chain
 
