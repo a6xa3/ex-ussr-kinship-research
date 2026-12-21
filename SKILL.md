@@ -82,7 +82,7 @@ Use `assets/case-intake.template.yaml` and consult `references/privacy-and-safet
 
 Replace example paths, resolving `scripts/` and `references/` from the installed skill and case paths from the case folder. Use Python 3.8+ (`python3` on macOS/Linux, `py -3` or `python` on Windows).
 
-Команды навыка и `references/` записаны как `python scripts/...`. Вместо `python` подставлять первый работающий интерпретатор Python 3: `python3`, `python`, в Windows — `py -3`. Ответ «Python was not found» от заглушки Microsoft Store значит, что не подходит это имя, а не что Python не установлен.
+Команды навыка и `references/` записаны как `python3 "/path/to/installed-skill/scripts/..."`. Вместо `python3` подставлять первый работающий интерпретатор Python 3: `python3`, `python`, в Windows — `py -3`. Ответ «Python was not found» от заглушки Microsoft Store значит, что не подходит это имя, а не что Python не установлен.
 
 В Windows вывод Python, перехваченный инструментом агента, идёт в кодировке ANSI системы (например, `cp1251`): скрипты навыка сами переключают вывод на UTF-8, а для своих однострочников с кириллицей или диакритикой задавайте `PYTHONIOENCODING=utf-8` или запускайте `py -3 -X utf8`. Флаг `-I` скрывает пакеты, поставленные с `--user` (например, Pillow для `build_pdf.py --png-dir`).
 
@@ -209,7 +209,7 @@ python3 "/path/to/installed-skill/scripts/audit_evidence.py" --case-dir "/path/t
 
 Verify register–report links, independence and grounds for statuses. The audit checks registers, IDs in existing `final-report.md` and `report.html` (or `--report`), and explicit Markdown status fields. No Markdown copy required. Use repeated `--search-log` for selected parts. An unreadable log is an error. Read warnings about status or confidence near IDs in prose and HTML tables in context, including quoted or historical claims. Spot checks cannot certify the report or dictate a format. Reconcile dates, conclusions, other status text and stale notes. Investigate warnings against sources, fix broken links and preserve open questions. **Never promote a status to pass.** `single-source`, `hypothesis` and `unresolved` are valid. Check GEDCOM separately against registers under `references/gedcom.md`.
 
-Add `--verify-local-files` when a local checksum check is warranted (`references/research-coordination.md`, “Justify repeat passes”; unchanged cases need not re-hash every update). Перед выдачей убедиться, что существенные выводы имеют источники, противоречия видимы и покрытие описано честно (сокращение данных живых лиц делается только если пользователь отдельно попросил подготовить обезличенную версию для посторонних или публикации: `references/privacy-and-safety.md`). Неполное покрытие явно обозначить; оно не мешает сообщить уже установленное и продолжать поиск.
+Флаг `--verify-local-files` сверяет контрольные суммы локальных файлов. При повторном проходе по делу, где файлы не менялись, его можно опустить (`references/research-coordination.md`, “Justify repeat passes”). Перед выдачей убедиться, что существенные выводы имеют источники, противоречия видимы и покрытие описано честно (сокращение данных живых лиц делается только если пользователь отдельно попросил подготовить обезличенную версию для посторонних или публикации: `references/privacy-and-safety.md`). Неполное покрытие явно обозначить; оно не мешает сообщить уже установленное и продолжать поиск.
 
 ## Step 11. Write up findings
 
@@ -251,7 +251,7 @@ Explain reliability plainly throughout, including summaries. Distinguish corrobo
 Собрать PDF из готового HTML:
 
 ```bash
-python scripts/build_pdf.py --html <дело>/report.html --out <дело>/report.pdf --png-dir <временная папка>
+python3 "/path/to/installed-skill/scripts/build_pdf.py" --html <дело>/report.html --out <дело>/report.pdf --png-dir <временная папка>
 ```
 
 Скрипт печатает через Chrome, Chromium или Edge в безоконном режиме (в Windows есть Edge); путь можно задать через `--chrome` или `CHROME_PATH`. `--png-dir` отрисовывает страницы для проверки: при наличии `pypdfium2` и `pillow` (`python -m pip install --user pypdfium2 pillow`) — кроссплатформенно, а в Windows без них — автоматически через системный API `Windows.Data.Pdf`; если среда агента умеет напрямую отображать страницы PDF, можно проверить сам `<дело>/report.pdf`. Просмотреть каждую страницу: пустая половина страницы, заголовок без текста внизу, разорванная карточка древа, обрезанная таблица. Править вёрстку в HTML и печатных стилях (`@media print`), затем пересобрать PDF. PNG-страницы — рабочие файлы; пользователю передавать HTML и PDF.
