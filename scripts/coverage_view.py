@@ -8,6 +8,7 @@ import io
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 
@@ -24,6 +25,194 @@ REQUIRED = {"search_id"}
 EXPECTED = {"target_person_ids", "research_goal", "query", "source_or_domain", "filters",
             "result_status", "artifact_ids", "blocker", "next_step"}
 
+CHANNEL_RULES = (
+    ("periodicals_gazettes", (
+        "periodika", "vestnesis", "digar", "libraria", "svoboda-news", "tert.nla",
+        "dspace.nplg", "riigi teataja", "газет", "вестник", "периодик", "известия",
+        "епархиальн", "newspapers.com", "digi.kansalliskirjasto", "arcanum",
+    )),
+    ("state_corporate_courts", (
+        "notariat", "нотариат", "egrul", "егрюл", "егрип", "data.gov", "ariregister",
+        "ametlikud", "registrucentras", "egr.gov", "sudrf", "правосудие", "reyestr.court",
+        "судебн", "declarator", "kremlin.ru", "pravo.gov", "gosuslugi", "госуслуг", "diia.gov",
+    )),
+    ("cemeteries", (
+        "cemety", "smerli", "kalmistud", "haudi", "vplanas", "kapines", "findagrave",
+        "find a grave", "billiongraves", "pomnim", "помним", "кладбищ", "захоронен",
+        "некропол", "ritual", "zahoron", "hautahaku",
+    )),
+    ("military_repression_evacuation", (
+        "pamyat-naroda", "память народа", "obd-memorial", "обд", "podvignaroda",
+        "подвиг народа", "gwar", "moypolk", "бессмертный полк", "1418museum",
+        "дорога памяти", "openlist", "открытый список", "bessmertnybarak",
+        "бессмертный барак", "poslednyadres", "visz.nlr", "memsearch", "reabit",
+        "koreni", "arolsen", "yadvashem", "яд вашем", "evacuation", "эвакуац",
+        "lvarhivs", "memoriaal", "kgbveikla", "genocid.lt", "deportari", "iremember",
+        "afgan.ru", "ria1914", "staff.nkvd", "partizany", "volksbund", "stsg.de",
+    )),
+    ("genealogy_trees", (
+        "familysearch", "geneteka", "myheritage", "geni.com", "geni ", "ancestry",
+        "vgd", "вгд", "familio", "jankaby", "янка", "zhnivo", "жніво", "uaroots",
+        "pra.in.ua", "ridni", "jewishgen", "jri-poland", "litvaksig", "radzima",
+        "onomastika", "metrikai.lt",
+    )),
+    ("libraries_authority_patents", (
+        "rsl.ru", "ргб", "rusneb", "нэб", "nlr.ru", "рнб", "viaf", "patents.google",
+        "books.google", "патент", "авторск", "elibrary", "cyberleninka", "киберленинка",
+        "dspace", "ibiblioteka", "kamunikat", "памяць", "archive.org", "internet archive",
+        "hathitrust", "europeana", "polona", "elib.nlb",
+    )),
+    ("directories_phones", (
+        "адресн", "адрес-календар", "памятн", "телефон", "атс", "абонент",
+        "весь петербург", "весь петроград", "весь ленинград", "вся москва", "adressbuch",
+    )),
+    ("archive_inventories", (
+        "yandex.ru/archive", "ya.ru/archive", "поиск по архивам", "архив", "archive",
+        "arhiv", "archyvai", "raduraksti", "saaga", "ais.ra.ee", "epaveldas", "eais",
+        "sodd", "содд", "ниаб", "нарб", "цдіак", "цдіал", "дако", "дапо", "дасо",
+        "гасо", "гаро", "гаво", "цано", "цгам", "ргада", "ргиа", "гарф", "ргаспи",
+        "описи", "опись", "epoisk", "velikie", "szukajwarchiwach", "meklelna",
+    )),
+)
+SEARCH_ENGINE_TOKENS = ("google", "яндекс", "yandex", "bing", "duckduckgo")
+SPECIALIZED_SEARCH_TOKENS = ("patents.google", "books.google", "yandex.ru/archive", "ya.ru/archive", "поиск по архивам")
+ZERO_STATUSES = {"not-found", "not_found", "empty", "0", "none", "no-results", "no_results", "zero"}
+POSITIVE_STATUSES = {"found", "hit", "hits", "matched", "partial", "completed"}
+BLOCKED_STATUSES = {"blocked", "pending", "captcha", "login-required", "unavailable"}
+CONTROL_HINTS = ("control", "контрол")
+VARIANT_SPLIT = re.compile(r"[;,|/()\[\]\n]+")
+RUSSIAN_SUFFIX = re.compile(r"^([А-ЯЁа-яё]{3,})(?:ова|ева|ёва|ов|ев|ёв)$")
+
+
+def strip_diacritics(text):
+    text = text.replace("ё", "е").replace("Ё", "Е")
+    decomposed = unicodedata.normalize("NFD", text)
+    return unicodedata.normalize("NFC", "".join(ch for ch in decomposed if not unicodedata.combining(ch)))
+
+
+def classify_channels(row):
+    text = (row.get("source_or_domain", "") + " " + row.get("research_goal", "")).casefold()
+    matched = [name for name, tokens in CHANNEL_RULES if any(tok in text for tok in tokens)]
+    if any(tok in text for tok in SEARCH_ENGINE_TOKENS) and not any(tok in text for tok in SPECIALIZED_SEARCH_TOKENS):
+        matched.insert(0, "search_engines")
+    return matched
+
+
+def has_positive_or_control(row):
+    status = (row.get("result_status") or "").strip().casefold()
+    if status in POSITIVE_STATUSES or (row.get("artifact_ids") or "").strip():
+        return True
+    notes = " ".join((row.get(k) or "") for k in ("research_goal", "filters", "query", "next_step")).casefold()
+    return any(hint in notes for hint in CONTROL_HINTS)
+
+
+def read_person_row(register_path, person_id):
+    raw = bounded_file_bytes(register_path, MAX_LOG_BYTES, label=str(register_path))
+    if raw is None:
+        raise FileNotFoundError(f"{register_path}: missing person register")
+    if b"\x00" in raw:
+        raise ValueError(f"{register_path}: NUL byte in CSV")
+    reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
+    if not reader.fieldnames or "person_id" not in reader.fieldnames:
+        raise ValueError(f"{register_path}: missing required person_id column")
+    target = next((r for r in reader if (r.get("person_id") or "").strip() == person_id), None)
+    if target is None:
+        raise ValueError(f"{register_path}: person_id {person_id!r} not found")
+    return target
+
+
+def stem_candidates_for_word(word):
+    match = RUSSIAN_SUFFIX.match(word.strip(".,-"))
+    if not match:
+        return ()
+    stem = match.group(1)
+    return (stem, stem + "ь") if stem[-1:].casefold() in "лнрстдзк" else (stem,)
+
+
+def load_person_variants(register_path, person_id):
+    target = read_person_row(register_path, person_id)
+    recorded, seen = [], set()
+    for field in ("preferred_label", "names_as_written", "normalized_name_variants"):
+        for piece in VARIANT_SPLIT.split(target.get(field) or ""):
+            cleaned = piece.strip(" \t\r\"'«»")
+            key = cleaned.casefold()
+            if len(cleaned) >= 2 and not cleaned.isdigit() and key not in seen:
+                seen.add(key)
+                recorded.append(cleaned)
+    derived = []
+    for item in recorded:
+        candidates = [strip_diacritics(item)]
+        for word in item.split():
+            candidates.extend(stem_candidates_for_word(word))
+        for cand in candidates:
+            if cand.casefold() not in seen:
+                seen.add(cand.casefold())
+                derived.append(cand)
+    return recorded, derived
+
+
+def variant_in_queries(variant, queries_blob):
+    pattern = r"(?<![\w])" + re.escape(variant.casefold()) + r"(?![\w])"
+    return bool(re.search(pattern, queries_blob))
+
+
+def row_is_blocked(row):
+    status = (row.get("result_status") or "").strip().casefold()
+    return status in BLOCKED_STATUSES or bool((row.get("blocker") or "").strip())
+
+
+def row_is_uncontrolled_zero(row, controlled_domains):
+    status = (row.get("result_status") or "").strip().casefold()
+    if status not in ZERO_STATUSES or has_positive_or_control(row):
+        return False
+    domain = (row.get("source_or_domain") or "").strip().casefold()
+    return not domain or domain not in controlled_domains
+
+
+def controlled_domain_set(all_rows):
+    out = set()
+    for row in all_rows:
+        domain = (row.get("source_or_domain") or "").strip().casefold()
+        if domain and has_positive_or_control(row):
+            out.add(domain)
+    return out
+
+
+def build_critic(target_entries, all_rows, person=None, register_path=None):
+    all_channels = ("search_engines",) + tuple(name for name, _ in CHANNEL_RULES)
+    checked, unclassified, blocked, zero_uncontrolled = set(), [], [], []
+    controlled = controlled_domain_set(all_rows)
+    for entry in target_entries:
+        row = entry["row"]
+        sid = row["search_id"].strip()
+        domain = (row.get("source_or_domain") or "").strip()
+        channels = classify_channels(row)
+        checked.update(channels)
+        if domain and not channels and domain not in unclassified:
+            unclassified.append(domain)
+        if row_is_blocked(row):
+            blocked.append({"search_id": sid, "source_or_domain": domain,
+                            "result_status": row.get("result_status", ""),
+                            "blocker": row.get("blocker", "")})
+        if row_is_uncontrolled_zero(row, controlled):
+            zero_uncontrolled.append({"search_id": sid, "source_or_domain": domain,
+                                      "query": row.get("query", "")})
+    summary = {
+        "evaluated_rows": len(target_entries),
+        "channels_checked": [ch for ch in all_channels if ch in checked],
+        "channels_unchecked": [ch for ch in all_channels if ch not in checked],
+        "unclassified_sources": unclassified,
+        "zero_without_control": zero_uncontrolled,
+        "blocked_or_pending": blocked,
+    }
+    if register_path is not None:
+        queries_blob = "\n".join((e["row"].get("query") or "") for e in target_entries).casefold()
+        recorded, derived = load_person_variants(register_path, person)
+        summary["variants_searched"] = [v for v in recorded if variant_in_queries(v, queries_blob)]
+        summary["variants_unsearched"] = [v for v in recorded if not variant_in_queries(v, queries_blob)]
+        summary["derived_hypotheses_unsearched"] = [v for v in derived if not variant_in_queries(v, queries_blob)]
+    return summary
+
 
 def matches_terms(row, terms, reference_pattern):
     if not terms:
@@ -34,7 +223,10 @@ def matches_terms(row, terms, reference_pattern):
     return any(term in haystack for term in terms)
 
 
-def build_view(paths, person=None, terms=(), separate_cases=False, *, exact_references=False):
+def build_view(paths, person=None, terms=(), separate_cases=False, *, exact_references=False,
+               critic=False, person_register=None):
+    if person_register is not None and not person:
+        raise ValueError("--person-register requires --person")
     terms = list(terms)
     result = {"selection": {"person": person, "terms": terms, "separate_cases": separate_cases},
               "inputs": [], "selected": [], "context": [], "unassigned": [], "related": [],
@@ -42,8 +234,13 @@ def build_view(paths, person=None, terms=(), separate_cases=False, *, exact_refe
                               "Context and related matches are leads, not established identities or relationships. Review selected-person context and unassigned rows even when filtering by terms.",
                               "Matching IDs in separate cases do not establish that the people are identical.",
                               "A row or status does not establish full source coverage or absence of a record."]}
+    if critic:
+        result["limitations"].append(
+            "Critic channel classification, control detection and variant checks are heuristic Round 3 aids; verify applicability to the place, period and question."
+        )
     seen = set()
     seen_paths = set()
+    all_rows = []
     person_pattern = re.compile(r"(?<![\w-])" + re.escape(person) + r"(?![\w-])", re.IGNORECASE) if person else None
     folded_terms = [term.casefold() for term in terms]
     reference_pattern = None
@@ -80,6 +277,7 @@ def build_view(paths, person=None, terms=(), separate_cases=False, *, exact_refe
             if not search_id or scoped_id in seen:
                 raise ValueError(f"{path}:{reader.line_num}: missing or duplicate search_id {search_id!r}")
             seen.add(scoped_id)
+            all_rows.append(row)
             ids = set(split_ids(row.get("target_person_ids", "")))
             matches_term = matches_terms(row, folded_terms, reference_pattern)
             entry = {"log": str(path), "ending_line": reader.line_num, "row": row,
@@ -101,6 +299,10 @@ def build_view(paths, person=None, terms=(), separate_cases=False, *, exact_refe
                     stats["excluded_terms"] += 1
             else:
                 result["selected"].append(entry)
+    if critic:
+        target_entries = result["selected"] + result["context"] if person else result["selected"]
+        result["critic"] = build_critic(target_entries, all_rows, person=person,
+                                        register_path=person_register)
     return result
 
 
@@ -114,15 +316,22 @@ def main(argv=None):
     filters.add_argument("--exact-reference", action="append", default=[], metavar="REF",
                          help="match a complete archival reference in any field; repeat for alternatives")
     parser.add_argument("--separate-cases", action="store_true", help="each input log is an independent case with its own IDs")
+    parser.add_argument("--critic", action="store_true",
+                        help="include a Round 3 completeness summary (channels, uncontrolled zeros, blocked routes)")
+    parser.add_argument("--person-register", metavar="CSV",
+                        help="optional person-register.csv to flag unsearched name variants with --critic --person")
     args = parser.parse_args(argv)
     terms = args.term or args.exact_reference
-    if not args.person and not terms:
-        parser.error("supply --person, --term or --exact-reference")
+    if not (args.person or terms or args.critic):
+        parser.error("supply --person, --term, --exact-reference or --critic")
+    if args.person_register and not (args.person and args.critic):
+        parser.error("--person-register requires --person and --critic")
     if (args.person is not None and not args.person.strip()) or any(not t.strip() for t in terms):
         parser.error("person and terms cannot be empty")
     try:
         data = build_view(args.logs, args.person, terms, args.separate_cases,
-                          exact_references=bool(args.exact_reference))
+                          exact_references=bool(args.exact_reference),
+                          critic=args.critic, person_register=args.person_register)
     except (OSError, UnicodeError, csv.Error, ValueError) as exc:
         print(f"coverage_view: {exc}", file=sys.stderr)
         return 2

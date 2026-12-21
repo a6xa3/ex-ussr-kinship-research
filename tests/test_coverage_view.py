@@ -204,6 +204,65 @@ class CoverageViewTest(unittest.TestCase):
         self.assertEqual(rows["S-4"]["result_status"], "blocked")
         self.assertEqual([x["row"]["search_id"] for x in view["unassigned"]], ["S-5"])
 
+    def test_critic_summarizes_channels_controls_blockers_and_variants(self):
+        self.write([
+            {"search_id": "S-1", "target_person_ids": "P-1", "source_or_domain": "periodika.lv",
+             "query": "Ковалёв Иван", "result_status": "not-found"},
+            {"search_id": "S-2", "target_person_ids": "P-2", "source_or_domain": "periodika.lv",
+             "query": "контрольный запрос Ozols", "result_status": "found", "artifact_ids": "A-1"},
+            {"search_id": "S-3", "target_person_ids": "P-1", "source_or_domain": "cemety.lv",
+             "query": "Ковалёв", "result_status": "not-found"},
+            {"search_id": "S-4", "target_person_ids": "P-1", "source_or_domain": "pamyat-naroda.ru",
+             "query": "Ковалёв", "result_status": "blocked", "blocker": "captcha"},
+            {"search_id": "S-5", "target_person_ids": "P-1", "source_or_domain": "yandex.ru/archive",
+             "query": "Ковалёв", "result_status": "found"},
+            {"search_id": "S-6", "target_person_ids": "P-1", "source_or_domain": "custom-local-museum.example",
+             "query": "Ковалёв", "result_status": "found"},
+        ])
+        reg = Path(self.temp.name) / "person-register.csv"
+        with reg.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=[
+                "person_id", "preferred_label", "names_as_written", "normalized_name_variants"
+            ])
+            writer.writeheader()
+            writer.writerow({
+                "person_id": "P-1",
+                "preferred_label": "Ковалёв Иван",
+                "names_as_written": "Kovaļovs Ivans",
+                "normalized_name_variants": "Ковалёв; Kovaļovs",
+            })
+        run = self.run_view("--person", "P-1", "--critic", "--person-register", str(reg))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        critic = json.loads(run.stdout)["critic"]
+        self.assertEqual(critic["evaluated_rows"], 5)
+        self.assertIn("periodicals_gazettes", critic["channels_checked"])
+        self.assertIn("cemeteries", critic["channels_checked"])
+        self.assertIn("military_repression_evacuation", critic["channels_checked"])
+        self.assertIn("archive_inventories", critic["channels_checked"])
+        self.assertNotIn("search_engines", critic["channels_checked"])
+        self.assertIn("search_engines", critic["channels_unchecked"])
+        self.assertIn("state_corporate_courts", critic["channels_unchecked"])
+        self.assertEqual(critic["unclassified_sources"], ["custom-local-museum.example"])
+        # S-1 on periodika.lv is backed by positive control S-2 on the same domain; S-3 on cemety.lv is not.
+        self.assertEqual([x["search_id"] for x in critic["zero_without_control"]], ["S-3"])
+        self.assertEqual([x["search_id"] for x in critic["blocked_or_pending"]], ["S-4"])
+        self.assertIn("Ковалёв Иван", critic["variants_searched"])
+        self.assertIn("Kovaļovs Ivans", critic["variants_unsearched"])
+        self.assertIn("Ковал", critic["derived_hypotheses_unsearched"])
+        self.assertIn("Коваль", critic["derived_hypotheses_unsearched"])
+        self.assertIn("Ковалев Иван", critic["derived_hypotheses_unsearched"])
+
+    def test_critic_works_standalone_and_validates_person_register_flags(self):
+        self.write([{"search_id": "S-1", "source_or_domain": "google.com", "query": "test", "result_status": "found"}])
+        standalone = self.run_view("--critic")
+        self.assertEqual(standalone.returncode, 0, standalone.stderr)
+        self.assertIn("search_engines", json.loads(standalone.stdout)["critic"]["channels_checked"])
+        reg = Path(self.temp.name) / "person-register.csv"
+        reg.write_text("person_id,preferred_label\nP-1,Иванов\n", encoding="utf-8")
+        self.assertNotEqual(self.run_view("--person-register", str(reg), "--critic").returncode, 0)
+        self.assertNotEqual(self.run_view("--person", "P-1", "--person-register", str(reg)).returncode, 0)
+        self.assertNotEqual(self.run_view("--person", "P-99", "--critic", "--person-register", str(reg)).returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

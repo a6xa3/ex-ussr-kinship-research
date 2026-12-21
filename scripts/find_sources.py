@@ -14,12 +14,24 @@ else:
     from research_common import configure_utf8_stdio
 
 REFERENCES = Path(__file__).resolve().parents[1] / "references"
-REGIONS = {"belarus": "Historical Belarus", "ukraine": "Historical Ukraine"}
+REGIONS = {
+    "belarus": "Historical Belarus",
+    "ukraine": "Historical Ukraine",
+    "baltic": "Baltic states",
+    "moldova": "Bessarabia and Moldova",
+    "caucasus": "South Caucasus",
+    "central-asia": "Central Asia",
+}
 HINTS = {
     "parish": ("parish", "church book", "метрик", "метрич", "приход", "параф", "исповед"),
     "revision": ("revision", "ревиз", "ревіз"),
     "census": ("census", "перепис"),
     "civil": ("civil registration", "civil record", "загс", "рацс", "гражданского состояния"),
+    "periodicals": ("периодик", "газет", "вестник", "periodical", "newspaper", "епархиальн"),
+    "cemetery": ("кладбищ", "захоронен", "некропол", "могил", "cemetery", "burial", "grave"),
+    "military": ("военн", "войн", "арми", "военноплен", "military", "casualt", "award", "наград"),
+    "repression": ("репресс", "депортац", "террор", "реабилит", "спецпосел", "repress", "deport"),
+    "probate": ("наследств", "нотари", "судебн", "probate", "inheritance", "mantojum", "сенатские объявления"),
 }
 YEAR = re.compile(r"(?<!\d)([12]\d{3})(?:\s*[-–—]\s*([12]\d{3})(?!\d)|(?=\s+(?:г\.|год|р\.|рок)))")
 

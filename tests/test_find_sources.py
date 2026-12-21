@@ -41,9 +41,10 @@ class FindSourcesTest(unittest.TestCase):
                 self.assertEqual(len(lines), len(ids))
 
     def test_combined_shortlist_and_selected_details(self):
+        pair = ("belarus", "ukraine")
         args = ["--region", "belarus", "--region", "ukraine"]
         lines = self.run_cli(*args)[1:]
-        labels = set.union(*(finder.regional_labels(self.routes, r) for r in finder.REGIONS))
+        labels = set.union(*(finder.regional_labels(self.routes, r) for r in pair))
         self.assertCountEqual([line.split("|")[1].strip() for line in lines], labels)
         numbers = [line.split(":")[0] for line in lines if "Janka" in line or "UaRoots" in line]
         self.assertEqual(len(numbers), 2)
@@ -53,6 +54,26 @@ class FindSourcesTest(unittest.TestCase):
                           if line.startswith("| B/Q"))
         for bad in ([str(quarantine)], ["0"], ["--region", "belarus"]):
             self.assertEqual(self.run_cli("--lines", *numbers, *bad, status=2), [])
+
+    def test_extended_regions_and_record_hints_resolve_cleanly(self):
+        expectations = (
+            ("baltic", "periodicals", ["periodika.lv", "DEA / DIGAR", "Onomastika", "Cemety.lt"]),
+            ("moldova", "repression", ["Национальное агентство архивов Молдовы", "Deportari.org"]),
+            ("caucasus", "periodicals", ["Ивериели", "tert.nla.am", "Кавказский календарь"]),
+            ("central-asia", "repression", ["КазНЭБ", "Узархив"]),
+        )
+        for region, record, markers in expectations:
+            with self.subTest(region=region, record=record):
+                lines = self.run_cli("--region", region, "--record", record)[1:]
+                joined = "\n".join(lines)
+                for marker in markers:
+                    self.assertIn(marker, joined)
+                expected_labels = finder.regional_labels(self.routes, region)
+                self.assertCountEqual([line.split("|")[1].strip() for line in lines], expected_labels)
+        for hint in ("cemetery", "military", "probate"):
+            with self.subTest(hint=hint):
+                lines = self.run_cli("--record", hint, "http")[1:]
+                self.assertTrue(lines)
 
     def test_literal_search_beyond_routes_preserves_full_rows(self):
         lines = self.run_cli("--region", "belarus", "--full", "ниаб", "1781")[1:]

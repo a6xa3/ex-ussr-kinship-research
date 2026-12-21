@@ -1,4 +1,4 @@
-# Regional source routes: historical Belarus and Ukraine
+# Regional source routes: former USSR regions
 
 Use these catalogue labels to find sources across sections of `seed-sources.md`. Choose by the event’s dated jurisdiction, place, denomination and record type. Keep uncertain boundaries open and consider other custodians. For a tree citation, follow its person and event to the named collection under `source-strategy.md` §7.
 
@@ -21,6 +21,7 @@ If an inventory search returns only adjacent years, try the parish name and targ
 | Relevant indexes for the specific place, period and document type | `Янка / Janka` |
 | Relevant name, text or locality route | `Жніво / Zhnivo` |
 | Candidate searches in published pages and parish map | `hryc.by` |
+| District historical-documentary chronicles with village lists | `Kamunikat.org и районные историко-документальные хроники «Памяць» (Беларусь)` |
 
 ## Historical Ukraine: find the file and possible copies
 
@@ -34,6 +35,61 @@ If an inventory search returns only adjacent years, try the parish name and targ
 | Find cited Ukrainian archival files and candidate copies | `Вікіджерела: указатель «Архів:…»` |
 | Match a Ukrainian archival reference to candidate digital copies | `Duck Inspector («Качиний інспектор»)` |
 | Relevant file catalogue or name/record index | `UaRoots` |
+| Digitized historical Ukrainian periodicals | `Libraria: архив украинской исторической периодики` |
+| Diaspora press obituaries and postwar relative searches | `Архив газеты «Свобода» / Svoboda (украинская диаспора США, с 1893 г.)` |
+
+## Baltic states: Latvia, Lithuania and Estonia
+
+| Question or route | Exact catalogue label |
+| --- | --- |
+| Digitized church books, 1897 census, Riga house registers | `Raduraksti (Латвия)` |
+| Latvian National Archives catalogue and Soviet file titles | `MeklēLNA: каталог Латвийского национального архива (LVVA, LVA, PDVA, региональные архивы)` |
+| Digitized Latvian periodicals, official gazettes and books | `LNB: periodika.lv и gramatas.lndb.lv (Латвия)` |
+| Riga interwar internal passport index | `LVVA: указатель паспортов Рижской префектуры 1918–1940` |
+| Digitized municipal cemeteries in Latvia | `cemety.lv: кладбища Латвии, в т. ч. муниципальные кладбища Риги` |
+| Digitized Lithuanian parish registers | `ePaveldas (Литва)` |
+| Lithuanian state archives digital reading room and inventories | `EAIS: электронная архивная информационная система государственных архивов Литвы` |
+| Lithuanian integrated library and digitized periodicals portal | `iBiblioteka (LIBIS): сводный портал библиотек и цифровых изданий Литвы` |
+| Lithuanian municipal and Vilnius cemetery registries | `Cemety.lt и муниципальный реестр кладбищ Вильнюса` |
+| Estonian National Archives digitized records and AIS catalogue | `Saaga и AIS, Rahvusarhiiv (Эстония)` |
+| Digitized Estonian newspapers and periodicals | `DEA / DIGAR Eesti artiklid: оцифрованная периодика Эстонии` |
+| Estonian surname assignment and 1920s–1940s Estonianization | `Rahvusarhiiv: база фамилий Onomastika (Эстония)` |
+| Estonian nationwide cemetery portal | `Eesti Kalmistuveeb / Haudi: кладбища Эстонии` |
+
+## Bessarabia and Moldova: archives, church books and periodicals
+
+| Question or route | Exact catalogue label |
+| --- | --- |
+| Official National Agency for Archives of Moldova | `Национальное агентство архивов Молдовы (ANA)` |
+| Archival parish-book inquiries and services | `ANA: справки по приходским книгам Молдовы` |
+| Church books and revision lists on FamilySearch | `FamilySearch: Moldova, Church Books, 1811–1936; Moldova, Poll Tax Census (Revision Lists) and Census Lists, 1796–1917` |
+| Digitized Bessarabian and Romanian-era periodicals | `Arcanum Newspapers: бессарабская и молдавская пресса` |
+| 1949 deportation lists from the Moldavian SSR | `Deportari.org: списки депортации 1949 года из Молдавской ССР` |
+
+## South Caucasus: Georgia, Armenia and Azerbaijan
+
+| Question or route | Exact catalogue label |
+| --- | --- |
+| National Archives of Georgia and parish-book finder | `Национальный архив Грузии` |
+| Digitized Georgian and Russian press and Biographical Dictionary | `Цифровая библиотека «Ивериели» и Биографический словарь НПБ Грузии` |
+| National Archives of Armenia | `Национальный архив Армении` |
+| Imperial-era tax lists for Armenia on FamilySearch | `FamilySearch: Armenia, Tax Lists, 1817–1917` |
+| Digitized Armenian and Caucasus periodicals | `Цифровая периодика и книжные коллекции Национальной библиотеки Армении (tert.nla.am)` |
+| National Archive Department of Azerbaijan | `Национальное архивное управление Азербайджана` |
+| Pre-revolutionary regional yearbooks and directories | `«Кавказский календарь» (Тифлис)` |
+
+## Central Asia: Kazakhstan, Uzbekistan, Kyrgyzstan, Tajikistan and Turkmenistan
+
+| Question or route | Exact catalogue label |
+| --- | --- |
+| Central State Archive of Kazakhstan | `Центральный государственный архив Республики Казахстан` |
+| Kazakhstan National Electronic Library | `Казахстанская национальная электронная библиотека (КазНЭБ / KazNEB)` |
+| Rehabilitation portal for repression victims in Kazakhstan | `Портал Государственной комиссии по полной реабилитации жертв политических репрессий (Казахстан)` |
+| Uzarkhiv state archive portal of Uzbekistan | `Агентство «Узархив» Республики Узбекистан` |
+| WWII evacuees database in Uzbekistan | `«Узархив»: база эвакуированных` |
+| State archives of Kyrgyzstan | `Архивная служба Кыргызской Республики: государственные архивы` |
+| Main Archival Administration of Tajikistan | `Главное архивное управление при Правительстве Республики Таджикистан` |
+| Main Archival Department of Turkmenistan | `Главное архивное управление при Кабинете Министров Туркменистана` |
 
 ## Cross-regional routes
 
