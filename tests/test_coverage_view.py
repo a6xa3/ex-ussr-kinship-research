@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from scripts import coverage_view
+
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "coverage_view.py"
 FIELDS = ["search_id", "target_person_ids", "research_goal", "query", "source_or_domain", "filters",
           "result_status", "artifact_ids", "blocker", "next_step", "extra"]
@@ -251,6 +253,94 @@ class CoverageViewTest(unittest.TestCase):
         self.assertIn("Ковал", critic["derived_hypotheses_unsearched"])
         self.assertIn("Коваль", critic["derived_hypotheses_unsearched"])
         self.assertIn("Ковалев Иван", critic["derived_hypotheses_unsearched"])
+
+    def test_critic_does_not_hide_zeros_or_invent_channels(self):
+        self.write([
+            # A failed control and a partial row on the same source are not positive controls.
+            {"search_id": "S-1", "target_person_ids": "P-1", "source_or_domain": "cemety.lv",
+             "query": "Сергей Майоров", "result_status": "not-found", "artifact_ids": "A-8"},
+            {"search_id": "S-2", "target_person_ids": "P-1", "source_or_domain": "cemety.lv",
+             "query": "контрольный запрос: Ozols", "result_status": "Not found ", "next_step": "контроль не прошёл"},
+            {"search_id": "S-3", "target_person_ids": "P-1", "source_or_domain": "cemety.lv",
+             "query": "Майоров", "result_status": "partial", "artifact_ids": "A-9"},
+            # Free-text statuses are read by the leading word, or reported as unread.
+            {"search_id": "S-4", "target_person_ids": "P-1", "source_or_domain": "periodika.lv",
+             "query": "Майоров", "result_status": "0 относящихся"},
+            {"search_id": "S-5", "target_person_ids": "P-1", "source_or_domain": "periodika.lv",
+             "query": "Майоров", "result_status": "negative-with-control: Ozols найден"},
+            {"search_id": "S-6", "target_person_ids": "P-1", "source_or_domain": "Братский городской музей",
+             "research_goal": "газеты, кладбище, мать — крестьянка, адресные книги", "query": "Майоров",
+             "result_status": "60 записей"},
+            {"search_id": "S-7", "target_person_ids": "P-1", "source_or_domain": "web.archive.org",
+             "query": "Майоров", "result_status": "source-unavailable"},
+            {"search_id": "S-8", "target_person_ids": "P-1", "source_or_domain": "Яндекс Архив",
+             "query": "Майоров", "result_status": "found: 2 записи"},
+        ])
+        reg = Path(self.temp.name) / "person-register.csv"
+        reg.write_text("person_id,preferred_label\nP-1,Сергей Майоров\n", encoding="utf-8")
+        run = self.run_view("--person", "P-1", "--critic", "--person-register", str(reg))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        critic = json.loads(run.stdout)["critic"]
+        self.assertEqual([x["search_id"] for x in critic["zero_without_control"]], ["S-1", "S-2", "S-4"])
+        self.assertEqual(critic["statuses_unrecognized"], [{"search_id": "S-3", "result_status": "partial"},
+                                                           {"search_id": "S-6", "result_status": "60 записей"}])
+        self.assertEqual([x["search_id"] for x in critic["blocked_or_pending"]], ["S-7"])
+        # Channels come from the source, not from words in the goal; «атс» is not found inside «Братский».
+        self.assertEqual(critic["channels_checked"],
+                         ["periodicals_gazettes", "cemeteries", "libraries_authority_patents", "archive_inventories"])
+        self.assertEqual(critic["unclassified_sources"], ["Братский городской музей"])
+        self.assertEqual(critic["channels_named_in_goal_only"], ["directories_phones"])
+        self.assertIn("directories_phones", critic["channels_unchecked"])
+        self.assertEqual(critic["derived_hypotheses_unsearched"], ["Майор", "Майорь"])
+
+    def test_critic_reads_statuses_controls_and_sources_narrowly(self):
+        kinds = {
+            "found": "positive", "found: 2 записи": "positive", "Found-partial": "positive", "hits: 14": "positive",
+            # A positive word followed by a zero, or glued to an unknown word, is not a hit.
+            "found: 0": None, "found 0 записей": None, "found-nothing": None, "Found: ничего по семье": None,
+            "hits: 0": None, "hit-limit": None, "matched: none": None,
+            "not-found-in-scope": "zero", "Not found ": "zero", "0 относящихся": "zero",
+            "negative-with-control": "zero", "no-relevant": "zero",
+            "source-unavailable": "blocked", "not-run: нет доступа": "blocked", "blocked: нужен вход": "blocked",
+            "partial: полоса не дочитана": None, "completed: 0 results": None, "60 записей": None, "": None,
+        }
+        for status, kind in kinds.items():
+            self.assertEqual(coverage_view.status_kind({"result_status": status}), kind, status)
+
+        hit_on_source = {"periodika.lv"}
+        uncontrolled = {
+            "not-found": False,  # a hit on the same source is the control
+            "0 с контролем": False, "negative-with-control: Ozols найден": False,
+            # The status itself says the control is missing, pending or failed: a hit elsewhere does not cover it.
+            "0 — недействительно: контроль тоже 0": True, "not-found; повторить с контролем": True,
+            "not-found (control failed)": True, "not-found-without-control": True,
+        }
+        for status, expected in uncontrolled.items():
+            row = {"result_status": status, "source_or_domain": "periodika.lv"}
+            self.assertEqual(coverage_view.row_is_uncontrolled_zero(row, hit_on_source), expected, status)
+        self.assertTrue(coverage_view.row_is_uncontrolled_zero(
+            {"result_status": "not-found", "source_or_domain": "cemety.lv"}, hit_on_source))
+        # «found: 0» on a source controls nothing there.
+        self.assertEqual(coverage_view.controlled_domain_set([
+            {"result_status": "found: 0", "source_or_domain": "a.example"},
+            {"result_status": "completed", "source_or_domain": "b.example", "artifact_ids": "A-1"},
+            {"result_status": "found", "source_or_domain": "C.example "},
+        ]), {"c.example"})
+
+        channels = {
+            "web.archive.org": ["libraries_authority_patents"],
+            "Internet Archive (archive.org)": ["libraries_authority_patents"],
+            "Яндекс.Архив": ["archive_inventories"], "Yandex Archive": ["archive_inventories"],
+            "yandex.ru": ["search_engines"],
+            "Памятная книга Гродненской губернии на 1915 год": ["directories_phones"],
+            "Памятную книжку Виленской губ. 1890": ["directories_phones"],
+            "справочник АТС": ["directories_phones"],
+            "Памятники истории и культуры": [], "ДК Полянка": [], "Братский городской музей": [], "Госгарфонд": [],
+            "РГИАДВ": ["archive_inventories"], "ЦГАМО": ["archive_inventories"], "ЦГАСО": ["archive_inventories"],
+            "КазНЭБ": ["libraries_authority_patents"], "ГАРФ. Ф. Р-9479": ["archive_inventories"],
+        }
+        for source, expected in channels.items():
+            self.assertEqual(coverage_view.classify_channels({"source_or_domain": source}), expected, source)
 
     def test_critic_works_standalone_and_validates_person_register_flags(self):
         self.write([{"search_id": "S-1", "source_or_domain": "google.com", "query": "test", "result_status": "found"}])

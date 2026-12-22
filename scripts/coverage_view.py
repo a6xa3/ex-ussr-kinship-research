@@ -8,17 +8,16 @@ import io
 import json
 import re
 import sys
-import unicodedata
 from pathlib import Path
 
 
 if __package__:
     from .audit_evidence import split_ids
-    from .research_common import bounded_file_bytes, configure_utf8_stdio
+    from .research_common import bounded_file_bytes, configure_utf8_stdio, strip_diacritics
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from audit_evidence import split_ids
-    from research_common import bounded_file_bytes, configure_utf8_stdio
+    from research_common import bounded_file_bytes, configure_utf8_stdio, strip_diacritics
 
 MAX_LOG_BYTES = 32 * 1024 * 1024
 REQUIRED = {"search_id"}
@@ -58,52 +57,81 @@ CHANNEL_RULES = (
     )),
     ("libraries_authority_patents", (
         "rsl.ru", "ргб", "rusneb", "нэб", "nlr.ru", "рнб", "viaf", "patents.google",
-        "books.google", "патент", "авторск", "elibrary", "cyberleninka", "киберленинка",
+        "books.google", "патент", "авторск", "elibrary", "cyberleninka", "киберленинка", "казнэб", "kazneb",
         "dspace", "ibiblioteka", "kamunikat", "памяць", "archive.org", "internet archive",
         "hathitrust", "europeana", "polona", "elib.nlb",
     )),
     ("directories_phones", (
-        "адресн", "адрес-календар", "памятн", "телефон", "атс", "абонент",
+        "адресн", "адрес-календар", "памятная кни", "памятной кни", "памятную кни", "памятные кни",
+        "памятных кни", "телефон", "атс", "абонент",
         "весь петербург", "весь петроград", "весь ленинград", "вся москва", "adressbuch",
     )),
     ("archive_inventories", (
         "yandex.ru/archive", "ya.ru/archive", "поиск по архивам", "архив", "archive",
         "arhiv", "archyvai", "raduraksti", "saaga", "ais.ra.ee", "epaveldas", "eais",
         "sodd", "содд", "ниаб", "нарб", "цдіак", "цдіал", "дако", "дапо", "дасо",
-        "гасо", "гаро", "гаво", "цано", "цгам", "ргада", "ргиа", "гарф", "ргаспи",
+        "гасо", "гаро", "гаво", "цано", "цгам", "цгамо", "цгасо", "ргада", "ргиа", "ргиадв", "rgiadv",
+        "гарф", "ргаспи",
         "описи", "опись", "epoisk", "velikie", "szukajwarchiwach", "meklelna",
     )),
 )
 SEARCH_ENGINE_TOKENS = ("google", "яндекс", "yandex", "bing", "duckduckgo")
-SPECIALIZED_SEARCH_TOKENS = ("patents.google", "books.google", "yandex.ru/archive", "ya.ru/archive", "поиск по архивам")
-ZERO_STATUSES = {"not-found", "not_found", "empty", "0", "none", "no-results", "no_results", "zero"}
-POSITIVE_STATUSES = {"found", "hit", "hits", "matched", "partial", "completed"}
-BLOCKED_STATUSES = {"blocked", "pending", "captcha", "login-required", "unavailable"}
-CONTROL_HINTS = ("control", "контрол")
+SPECIALIZED_SEARCH_TOKENS = ("patents.google", "books.google", "yandex.ru/archive", "ya.ru/archive", "поиск по архивам",
+                             "yandex archive", "яндекс архив", "яндекс.архив")
+# result_status is free text in real logs: it is read by its leading word, and what cannot be read is reported.
+STATUS_KINDS = (
+    ("zero", {"not-found", "not_found", "empty", "0", "none", "no-results", "no_results", "zero",
+              "negative", "no-relevant"}),
+    ("blocked", {"blocked", "pending", "captcha", "login-required", "unavailable", "source-unavailable",
+                 "not-run", "not-loaded"}),
+    ("positive", {"found", "hit", "hits", "matched"}),
+)
+# partial and completed are deliberately in no set: a failed control is logged as partial
+# (search-result-validation.md, "Control query"), so such rows are reported, not counted as hits.
+FOUND_FORMS = {"found-partial", "found-lead", "found-duplicate"}
+STATUS_HEAD = re.compile(r"[^\s:;(,]*")
+SEPARATORS = r"[\s:;(,—–-]*"
+NO_HIT_AFTER = re.compile(SEPARATORS + r"(?:0(?!\d)|none|nothing|no\b|not\b|нет|ничего|ни\b|не\b)")
+SELF_CONTROL_AFTER = re.compile(SEPARATORS + r"(?:with[- ]control|с контролем)")
 VARIANT_SPLIT = re.compile(r"[;,|/()\[\]\n]+")
 RUSSIAN_SUFFIX = re.compile(r"^([А-ЯЁа-яё]{3,})(?:ова|ева|ёва|ов|ев|ёв)$")
 
 
-def strip_diacritics(text):
-    text = text.replace("ё", "е").replace("Ё", "Е")
-    decomposed = unicodedata.normalize("NFD", text)
-    return unicodedata.normalize("NFC", "".join(ch for ch in decomposed if not unicodedata.combining(ch)))
+def token_in(token, text):
+    # Abbreviations of up to four letters match as whole words: «атс» is not a part of «Братский».
+    if len(token) <= 4 and token.isalpha():
+        return re.search(r"(?<!\w)" + re.escape(token) + r"(?!\w)", text) is not None
+    return token in text
 
 
-def classify_channels(row):
-    text = (row.get("source_or_domain", "") + " " + row.get("research_goal", "")).casefold()
-    matched = [name for name, tokens in CHANNEL_RULES if any(tok in text for tok in tokens)]
+def classify_channels(row, field="source_or_domain"):
+    # The channel is where the search ran; research_goal only says what was wanted.
+    text = (row.get(field) or "").casefold()
+    # The Internet Archive is a library, not an archive inventory.
+    no_ia = re.sub(r"internet archive|интернет-архив|archive\.org", " ", text)
+    matched = [name for name, tokens in CHANNEL_RULES
+               if any(token_in(tok, no_ia if name == "archive_inventories" else text) for tok in tokens)]
     if any(tok in text for tok in SEARCH_ENGINE_TOKENS) and not any(tok in text for tok in SPECIALIZED_SEARCH_TOKENS):
         matched.insert(0, "search_engines")
     return matched
 
 
-def has_positive_or_control(row):
-    status = (row.get("result_status") or "").strip().casefold()
-    if status in POSITIVE_STATUSES or (row.get("artifact_ids") or "").strip():
-        return True
-    notes = " ".join((row.get(k) or "") for k in ("research_goal", "filters", "query", "next_step")).casefold()
-    return any(hint in notes for hint in CONTROL_HINTS)
+def status_head(row):
+    status = (row.get("result_status") or "").strip().casefold().replace("not found", "not-found")
+    return status, STATUS_HEAD.match(status).group(0)
+
+
+def status_kind(row):
+    """zero, blocked or positive by the leading word of result_status; None when it cannot be read."""
+    status, head = status_head(row)
+    for kind, names in STATUS_KINDS:
+        if kind == "positive":
+            # «found: 0» and «found-nothing» are not hits: only a bare positive word or a known found-… form is.
+            if (head in names or head in FOUND_FORMS) and not NO_HIT_AFTER.match(status[len(head):]):
+                return kind
+        elif head in names or any(head.startswith(name + "-") for name in names):
+            return kind
+    return None
 
 
 def read_person_row(register_path, person_id):
@@ -157,14 +185,18 @@ def variant_in_queries(variant, queries_blob):
 
 
 def row_is_blocked(row):
-    status = (row.get("result_status") or "").strip().casefold()
-    return status in BLOCKED_STATUSES or bool((row.get("blocker") or "").strip())
+    return status_kind(row) == "blocked" or bool((row.get("blocker") or "").strip())
 
 
 def row_is_uncontrolled_zero(row, controlled_domains):
-    status = (row.get("result_status") or "").strip().casefold()
-    if status not in ZERO_STATUSES or has_positive_or_control(row):
+    # The word «контроль» in a query or note does not make a zero controlled: the control may have failed.
+    if status_kind(row) != "zero":
         return False
+    status, head = status_head(row)
+    if head.endswith("-with-control") or SELF_CONTROL_AFTER.match(status[len(head):]):
+        return False
+    if "control" in status or "контрол" in status:  # the status reports a control that is not a plain pass
+        return True
     domain = (row.get("source_or_domain") or "").strip().casefold()
     return not domain or domain not in controlled_domains
 
@@ -173,14 +205,14 @@ def controlled_domain_set(all_rows):
     out = set()
     for row in all_rows:
         domain = (row.get("source_or_domain") or "").strip().casefold()
-        if domain and has_positive_or_control(row):
+        if domain and status_kind(row) == "positive":
             out.add(domain)
     return out
 
 
 def build_critic(target_entries, all_rows, person=None, register_path=None):
     all_channels = ("search_engines",) + tuple(name for name, _ in CHANNEL_RULES)
-    checked, unclassified, blocked, zero_uncontrolled = set(), [], [], []
+    checked, goal_only, unclassified, blocked, zero_uncontrolled, unread = set(), set(), [], [], [], []
     controlled = controlled_domain_set(all_rows)
     for entry in target_entries:
         row = entry["row"]
@@ -188,6 +220,7 @@ def build_critic(target_entries, all_rows, person=None, register_path=None):
         domain = (row.get("source_or_domain") or "").strip()
         channels = classify_channels(row)
         checked.update(channels)
+        goal_only.update(classify_channels(row, "research_goal"))
         if domain and not channels and domain not in unclassified:
             unclassified.append(domain)
         if row_is_blocked(row):
@@ -197,13 +230,17 @@ def build_critic(target_entries, all_rows, person=None, register_path=None):
         if row_is_uncontrolled_zero(row, controlled):
             zero_uncontrolled.append({"search_id": sid, "source_or_domain": domain,
                                       "query": row.get("query", "")})
+        if status_kind(row) is None:
+            unread.append({"search_id": sid, "result_status": row.get("result_status", "")})
     summary = {
         "evaluated_rows": len(target_entries),
         "channels_checked": [ch for ch in all_channels if ch in checked],
         "channels_unchecked": [ch for ch in all_channels if ch not in checked],
+        "channels_named_in_goal_only": [ch for ch in all_channels if ch in goal_only and ch not in checked],
         "unclassified_sources": unclassified,
         "zero_without_control": zero_uncontrolled,
         "blocked_or_pending": blocked,
+        "statuses_unrecognized": unread,
     }
     if register_path is not None:
         queries_blob = "\n".join((e["row"].get("query") or "") for e in target_entries).casefold()
@@ -236,7 +273,7 @@ def build_view(paths, person=None, terms=(), separate_cases=False, *, exact_refe
                               "A row or status does not establish full source coverage or absence of a record."]}
     if critic:
         result["limitations"].append(
-            "Critic channel classification, control detection and variant checks are heuristic Round 3 aids; verify applicability to the place, period and question."
+            "Critic channel classification, control detection and variant checks are heuristic Round 3 aids; verify applicability to the place, period and question. Rows under statuses_unrecognized (partial and completed among them) were read as neither a zero, a hit nor a block: read them before relying on zero_without_control. A channel under channels_named_in_goal_only is named in research_goal but in no source_or_domain."
         )
     seen = set()
     seen_paths = set()
