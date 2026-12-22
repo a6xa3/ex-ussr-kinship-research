@@ -6,14 +6,13 @@ import datetime
 import json
 import re
 import sys
-import unicodedata
 from pathlib import Path
 
 if __package__:
-    from .research_common import configure_utf8_stdio
+    from .research_common import configure_utf8_stdio, strip_diacritics
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from research_common import configure_utf8_stdio
+    from research_common import configure_utf8_stdio, strip_diacritics
 
 LV_WEIGHTS = (1, 6, 3, 7, 9, 10, 5, 8, 4, 2)
 LV_NEW_PREFIXES = {"32", "33", "34", "35", "36", "37", "38", "39"}
@@ -50,12 +49,6 @@ def unique_ordered(items):
             seen.add(item)
             out.append(item)
     return out
-
-
-def strip_diacritics(text):
-    text = text.replace("ё", "е").replace("Ё", "Е").replace("ł", "l").replace("Ł", "L")
-    decomposed = unicodedata.normalize("NFD", text)
-    return unicodedata.normalize("NFC", "".join(ch for ch in decomposed if not unicodedata.combining(ch)))
 
 
 def safe_iso_date(year, month, day):
@@ -222,11 +215,12 @@ def lithuanian_word_forms(word):
     low = word.casefold()
     cases, counterparts = [word], []
     for suffix, endings, opp in (
-        ("ienė", ("ienės", "ienei", "ienę", "ienėje"), ("as", "is", "ys", "us")),
+        ("ienė", ("ienės", "ienei", "ienę", "ienėje"), ("as", "is", "ys", "us", "ius")),
         ("aitė", ("aitės", "aitei", "aitę", "aitėje"), ("as",)),
         ("ytė", ("ytės", "ytei", "ytę", "ytėje"), ("is", "ys")),
         ("utė", ("utės", "utei", "utę", "utėje"), ("us",)),
         ("ūtė", ("ūtės", "ūtei", "ūtę", "ūtėje"), ("us",)),
+        ("ius", ("iaus", "iui", "ių", "iuje"), ("ienė", "iūtė")),
         ("as", ("o", "ui", "ą", "e"), ("ienė", "aitė")),
         ("is", ("io", "iui", "į", "yje"), ("ienė", "ytė")),
         ("ys", ("io", "iui", "į", "yje"), ("ienė", "ytė")),
@@ -234,7 +228,9 @@ def lithuanian_word_forms(word):
     ):
         if low.endswith(suffix) and len(word) > len(suffix) + 1:
             stem = word[:-len(suffix)]
-            cases.extend(stem + end for end in endings)
+            # t and d soften to č and dž before -io and -iui: Petraitis, Petraičio.
+            soft = stem[:-1] + {"t": "č", "d": "dž"}.get(stem[-1], stem[-1]) if suffix in ("is", "ys") else stem
+            cases.extend((soft if end in ("io", "iui") else stem) + end for end in endings)
             counterparts.extend(stem + end for end in opp)
             break
     return unique_ordered(cases), unique_ordered(counterparts)
@@ -254,17 +250,46 @@ SLAVIC_PATTERNS = (
     (("ин", "ын"), 4, None, ("а", "у", "ым", "е"), ("а", "ъ"), False),
     (("ский", "цкий"), 6, -2, ("ого", "ому", "им", "ом"), ("ая", "их", "ій"), False),
     (("ская", "цкая"), 6, -2, ("ой", "ую"), ("ий", "их"), False),
+    # Adjectival, Ukrainian and Belarusian endings: without a row, -й, -і and -ў got noun endings glued on.
+    (("ський", "цький"), 7, -2, ("ого", "ому", "им"), ("а",), False),
+    (("скі", "цкі"), 6, -1, ("ага", "аму", "ім"), ("ая",), False),
+    (("оў", "аў", "еў", "ёў"), 4, -1, ("ва", "ву", "вым"), ("ва",), False),
+    (("кий", "гий", "хий", "кой", "гой", "хой", "жой", "шой"), 5, -2, ("ого", "ому", "им", "ом"), ("ая",), False),
+    (("жий", "ший", "щий", "чий"), 5, -2, ("его", "ему", "им", "ем"), ("ая",), False),
+    (("цый",), 5, -2, ("его", "ему", "ым", "ем"), ("ая",), False),
+    (("ой", "ый"), 5, -2, ("ого", "ому", "ым", "ом"), ("ая",), False),
 )
+FEMININE_NOTE = "Feminine bearers of consonant-ending surnames remain uninflected in Russian and Ukrainian."
+NOUN_J_NOTE = "A noun surname in -й (Бокий, Герой) takes -я, -ю instead of the adjectival endings."
+AMBIGUOUS_J_NOTE = "A surname in -ий/-ій declines as a noun (Палия) or as an adjective (Ярового): both sets are listed."
 
 
 def bare_consonant_forms(word, low):
-    if low.endswith(("а", "я", "о", "е", "и", "ы", "у", "ю")):
+    if low.endswith(("а", "я", "о", "е", "и", "ы", "у", "ю", "і", "ў")):
         return [], [], []
+    # -ых, and -их where ы cannot follow the consonant (Долгих): frozen genitives. Дитрих and Рерих decline.
+    if low.endswith(("ых", "ких", "гих", "хих", "жих", "ших", "щих", "чих")):
+        return [], [], ["Surnames in -ых/-их of adjectival origin do not decline."]
+    if low.endswith("й"):  # noun surnames (Гайдай, Палий): -я, -ю; no -ов counterpart
+        cases, counterparts, notes = [word[:-1] + "я", word[:-1] + "ю"], [], [FEMININE_NOTE]
+        if low.endswith(("ий", "ій")) and len(word) >= 5:  # the ending cannot tell Палий from Яровий
+            base = word[:-2]
+            if low.endswith("ій"):
+                cases += [base + "ього", base + "ьому", base + "ім"]
+                counterparts.append(base + "я")
+            else:
+                cases += [base + "ого", base + "ому", base + "им"]
+                counterparts += [base + "а", base + "ая"]
+                if low.endswith("ний"):
+                    cases += [base + "его", base + "ему"]
+                    counterparts.append(base + "яя")
+            notes.append(AMBIGUOUS_J_NOTE)
+        return cases, counterparts, notes
     base = word[:-1] if low.endswith("ь") else word
-    join = "е" if low.endswith(("ь", "ж", "ч", "ш", "щ", "ц", "й")) else "о"
+    join = "е" if low.endswith(("ь", "ж", "ч", "ш", "щ", "ц")) else "о"
     cases = [base + ("я" if low.endswith("ь") else "а"), base + ("ю" if low.endswith("ь") else "у")]
     counterparts = [base + join + "в", base + "ёв", base + "ів"]
-    return cases, counterparts, ["Feminine bearers of consonant-ending surnames remain uninflected in Russian and Ukrainian."]
+    return cases, counterparts, [FEMININE_NOTE]
 
 
 def slavic_word_forms(word):
@@ -278,6 +303,8 @@ def slavic_word_forms(word):
             if add_stem:
                 raw_stem = word[:-3] if trim == -1 else word[:-2]
                 counterparts.extend(slavic_stem_hypotheses(raw_stem))
+            if suffixes[0] in ("кий", "жий", "цый", "ой"):
+                notes.append(NOUN_J_NOTE)
             break
     else:
         if low.endswith("ів") and len(word) > 4:
@@ -340,7 +367,7 @@ def build_name_variants(surname, given=None, father_gen=None, lang="auto"):
         raise ValueError("surname cannot be empty")
     mode = detect_lang(surname) if lang == "auto" else ("slavic" if lang in ("ru", "uk", "be", "slavic") else lang)
     cases, counterparts, notes, old_forms = dispatch_surname_forms(surname, mode)
-    plain = unique_ordered(strip_diacritics(c) for c in cases + counterparts if strip_diacritics(c) not in cases)
+    plain = unique_ordered(s for c in cases + counterparts for s in [strip_diacritics(c)] if s != c and s not in cases)
     result = {
         "surname": surname,
         "language_mode": mode,

@@ -120,6 +120,57 @@ class KeyVariantsTest(unittest.TestCase):
         self.assertIn("Ткачев", stem["counterpart_hypotheses"])
         self.assertIn("Ткачёв", stem["counterpart_hypotheses"])
 
+    def test_slavic_surnames_in_j_get_real_forms_and_keep_the_letter(self):
+        expected = {"Толстой": "Толстого", "Белый": "Белого", "Горький": "Горького", "Рыжий": "Рыжего",
+                    "Долгий": "Долгого", "Хороший": "Хорошего", "Куцый": "Куцего",
+                    "Гайдай": "Гайдая", "Цой": "Цоя", "Ковальський": "Ковальського",
+                    "Кавальскі": "Кавальскага", "Навіцкі": "Навіцкага", "Іваноў": "Іванова",
+                    "Козыраў": "Козырава"}
+        for surname, genitive in expected.items():
+            res = kv.build_name_variants(surname)
+            forms = res["case_forms"] + res["counterpart_hypotheses"]
+            self.assertIn(genitive, res["case_forms"], surname)
+            # Nothing is glued onto the whole word («Толстойа», «Іваноўов»).
+            glued = {surname + end for end in ("а", "у", "ов", "ев", "ёв", "ів")}
+            self.assertEqual(glued.intersection(forms), set(), surname)
+            # й, і and ў are letters: no «Толстои» among the forms without diacritics.
+            self.assertEqual(res["diacritic_free"], [], surname)
+        self.assertIn("Толстая", kv.build_name_variants("Толстой")["counterpart_hypotheses"])
+        for surname, instrumental in {"Крамской": "Крамским", "Сухой": "Сухим", "Большой": "Большим",
+                                      "Толстой": "Толстым"}.items():
+            self.assertIn(instrumental, kv.build_name_variants(surname)["case_forms"])
+        # -ий and -ій cannot tell a noun (Палий) from an adjective (Яровий): both sets are listed.
+        ambiguous = {"Яровий": ("Яровия", "Ярового", "Ярова"), "Палий": ("Палия", "Палого", "Палая"),
+                     "Завгородний": ("Завгородния", "Завгороднего", "Завгородняя"),
+                     "Задорожній": ("Задорожнія", "Задорожнього", "Задорожня")}
+        for surname, (noun, adjective, feminine) in ambiguous.items():
+            res = kv.build_name_variants(surname)
+            self.assertIn(noun, res["case_forms"])
+            self.assertIn(adjective, res["case_forms"])
+            self.assertIn(feminine, res["counterpart_hypotheses"])
+            self.assertIn(kv.AMBIGUOUS_J_NOTE, res["notes"])
+        self.assertIn(kv.NOUN_J_NOTE, kv.build_name_variants("Бокий")["notes"])
+        self.assertNotIn(kv.NOUN_J_NOTE, kv.build_name_variants("Ковальский")["notes"])
+        # No row and no ending to add: -і, -ў, and the frozen genitives in -ых/-их. Дитрих is not one of them.
+        for surname in ("Сухі", "Леў", "Черных", "Долгих", "Русских"):
+            res = kv.build_name_variants(surname)
+            self.assertEqual((res["case_forms"], res["counterpart_hypotheses"]), ([surname], []), surname)
+        self.assertIn("Дитриха", kv.build_name_variants("Дитрих")["case_forms"])
+        self.assertIn("Ковальська", kv.build_name_variants("Ковальський")["counterpart_hypotheses"])
+        self.assertEqual(kv.strip_diacritics("Сергей Ковалёв, Ёлкин, Kovaļovs, Wałęsa, Їжак, Іваноў, 최"),
+                         "Сергей Ковалев, Елкин, Kovalovs, Walesa, Їжак, Іваноў, 최")
+        # й typed as и + combining breve stays й; a stress mark after a Cyrillic vowel goes.
+        self.assertEqual(kv.strip_diacritics("Серге\u0438\u0306 Ива\u0301нов"), "Сергей Иванов")
+
+    def test_lithuanian_softening_and_ius_surnames(self):
+        self.assertEqual(kv.build_name_variants("Petraitis", lang="lt")["case_forms"],
+                         ["Petraitis", "Petraičio", "Petraičiui", "Petraitį", "Petraityje"])
+        self.assertIn("Gaidžio", kv.build_name_variants("Gaidys", lang="lt")["case_forms"])
+        ius = kv.build_name_variants("Stankevičius")
+        self.assertEqual(ius["case_forms"][1:3], ["Stankevičiaus", "Stankevičiui"])
+        self.assertEqual(ius["counterpart_hypotheses"], ["Stankevičienė", "Stankevičiūtė"])
+        self.assertIn("Stankevičius", kv.build_name_variants("Stankevičienė")["counterpart_hypotheses"])
+
     def test_cli_utf8_on_legacy_encoding_and_error_exit(self):
         proc = subprocess.run(
             [sys.executable, "-I", str(SCRIPT), "--surname", "Lācis"],

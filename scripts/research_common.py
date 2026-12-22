@@ -18,6 +18,7 @@ import stat
 import sys
 import tempfile
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -36,6 +37,18 @@ def configure_utf8_stdio():
         reconfigure = getattr(stream, "reconfigure", None)
         if reconfigure is not None:
             reconfigure(encoding="utf-8")
+
+
+def strip_diacritics(text):
+    """Fold Latin diacritics, ё and ł. Cyrillic й, ї and ў are letters, not accented и, і and у."""
+    out = []
+    for ch in unicodedata.normalize("NFC", text):
+        if ch in "ёЁłŁ":
+            ch = {"ё": "е", "Ё": "Е", "ł": "l", "Ł": "L"}[ch]
+        elif not "\u0400" <= ch <= "\u04ff":
+            ch = "".join(c for c in unicodedata.normalize("NFD", ch) if not unicodedata.combining(c))
+        out.append(ch)
+    return unicodedata.normalize("NFC", "".join(out))  # recompose what has no diacritic to lose (Hangul)
 
 
 class SourceError(Exception):
