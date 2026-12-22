@@ -23,7 +23,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # No macOS in this fork: GitHub often has no free macOS runner and cancels the job after
+        # 15 minutes in the queue, which turned runs red without a single test failing.
+        os: [ubuntu-latest, windows-latest]
         # The oldest supported Python and the newest release.
         python: ["3.8", "3.x"]
         exclude:
