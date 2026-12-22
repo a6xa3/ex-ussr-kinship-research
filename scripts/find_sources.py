@@ -22,14 +22,15 @@ REGIONS = {
     "caucasus": "South Caucasus",
     "central-asia": "Central Asia",
 }
+# Regular expressions: «военн» must not match inside «межвоенный», nor «могил» in «Могилёв».
 HINTS = {
     "parish": ("parish", "church book", "метрик", "метрич", "приход", "параф", "исповед"),
     "revision": ("revision", "ревиз", "ревіз"),
     "census": ("census", "перепис"),
     "civil": ("civil registration", "civil record", "загс", "рацс", "гражданского состояния"),
     "periodicals": ("периодик", "газет", "вестник", "periodical", "newspaper", "епархиальн"),
-    "cemetery": ("кладбищ", "захоронен", "некропол", "могил", "cemetery", "burial", "grave"),
-    "military": ("военн", "войн", "арми", "военноплен", "military", "casualt", "award", "наград"),
+    "cemetery": ("кладбищ", "захоронен", "некропол", r"могил(?![еёі]в)", "cemetery", "burial", "grave"),
+    "military": (r"(?<![а-яё])военн", "войн", "арми", "военноплен", "military", "casualt", "award", "наград"),
     "repression": ("репресс", "депортац", "террор", "реабилит", "спецпосел", "repress", "deport"),
     "probate": ("наследств", "нотари", "судебн", "probate", "inheritance", "mantojum", "сенатские объявления"),
 }
@@ -49,10 +50,13 @@ def regional_labels(text, region):
     blocks = re.split(r"(?m)(?=^## )", text)
     for heading in (REGIONS[region] + ":", "Cross-regional routes"):
         block = next((b for b in blocks if b.startswith("## " + heading)), "")
-        names = re.findall(r"(?m)^\|[^|\n]+\| *`([^`\n]+)` *\|", block)
+        names = re.findall(r"(?m)^\|[^|\n]+\| *`([^`\n]+)` *\|([^|\n]*)", block)
         if not names:
             raise ValueError(f"missing regional routes for {heading}")
-        labels.update(names)
+        # A third cell names the regions a shared route serves; "all" or no cell means every region.
+        labels.update(name for name, served in names
+                      if heading != "Cross-regional routes" or not served.strip()
+                      or {region, "all"} & set(re.findall(r"[\w-]+", served)))
     return labels
 
 
@@ -67,7 +71,7 @@ def catalogue(text):
 
 def priority(row, record, year):
     """Rank textual hints only. Publication dates can differ from record dates."""
-    match = any(word in row.raw.casefold() for word in HINTS.get(record, ()))
+    match = any(re.search(word, row.raw.casefold()) for word in HINTS.get(record, ()))
     dated = year is not None and (
         f"({year})" in row.label or
         any(int(first) <= year <= int(last or first) for first, last in YEAR.findall(row.label.casefold()))

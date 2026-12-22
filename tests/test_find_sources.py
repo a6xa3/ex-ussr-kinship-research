@@ -32,7 +32,8 @@ class FindSourcesTest(unittest.TestCase):
             with self.subTest(region=region):
                 _, *lines = self.run_cli("--region", region, "--record", "parish", "--year", "1888")
                 short = "\n".join(lines)
-                for label in expected + ["FamilySearch", "Geneteka", "Яндекс"]:
+                for label in expected + ["FamilySearch: каталог", "Geneteka", "Яндекс", "AGAD", "Кудинова",
+                                         "Каталог сохранившихся переписных листов", "Архивные фонды Первой"]:
                     self.assertIn(label, short)
                 self.assertNotIn(other, short)
                 ids = {int(line.split(":")[0]) for line in lines}
@@ -66,14 +67,42 @@ class FindSourcesTest(unittest.TestCase):
             with self.subTest(region=region, record=record):
                 lines = self.run_cli("--region", region, "--record", record)[1:]
                 joined = "\n".join(lines)
-                for marker in markers:
+                for marker in markers + ["FamilySearch: каталог", "Яндекс", "Архивные фонды Первой"]:
                     self.assertIn(marker, joined)
+                # A shared route appears only for the regions its row in the routes file names.
+                for shared in ("Geneteka", "AGAD", "Каталог сохранившихся переписных листов"):
+                    self.assertEqual(shared in joined, region == "baltic", shared)
+                self.assertNotIn("Кудинова", joined)
                 expected_labels = finder.regional_labels(self.routes, region)
                 self.assertCountEqual([line.split("|")[1].strip() for line in lines], expected_labels)
-        for hint in ("cemetery", "military", "probate"):
+        shared_rows = [line.split("|") for line in self.routes.split("## Cross-regional routes")[1].splitlines()
+                       if "`" in line]
+        self.assertTrue(shared_rows)
+        for cells in shared_rows:
+            with self.subTest(route=cells[2].strip()):
+                served = set(cells[3].replace(",", " ").split())
+                self.assertTrue(served and served <= set(finder.REGIONS) | {"all"})
+
+        def hinted(record, text):
+            row = next(finder.catalogue("| A | {} | url | note |".format(text)))
+            return finder.priority(row, record, None)[0]
+
+        for hint, text in (("periodicals", "Губернские газеты"), ("cemetery", "Братские могилы"),
+                           ("military", "Военно-исторический архив"), ("repression", "Списки депортации"),
+                           ("probate", "Наследственные дела")):
             with self.subTest(hint=hint):
-                lines = self.run_cli("--record", hint, "http")[1:]
-                self.assertTrue(lines)
+                self.assertTrue(hinted(hint, text))
+                self.assertTrue(self.run_cli("--record", hint, "http")[1:])
+        for hint, text in (("military", "Межвоенную прессу и послевоенные списки"),
+                           ("cemetery", "Могилёвская губерния, Могилев и Могилів-Подільський")):
+            with self.subTest(false_match=text):
+                self.assertFalse(hinted(hint, text))
+
+    def test_region_cells_scope_shared_routes_only(self):
+        routes = ("## Central Asia: x\n| q | `A` | see also Latvia |\n"
+                  "## Cross-regional routes\n| q | `B` | central-asia |\n| q | `C` | baltic |\n| q | `D` | all |\n")
+        # A third cell in a regional block is a note, not a filter; a hyphenated region name is one token.
+        self.assertEqual(finder.regional_labels(routes, "central-asia"), {"A", "B", "D"})
 
     def test_literal_search_beyond_routes_preserves_full_rows(self):
         lines = self.run_cli("--region", "belarus", "--full", "ниаб", "1781")[1:]

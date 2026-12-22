@@ -3,6 +3,7 @@
 
 import argparse
 import datetime
+import itertools
 import json
 import re
 import sys
@@ -27,6 +28,7 @@ EE_LT_GENDERS = {
 RU_INN11 = (7, 2, 4, 10, 3, 5, 9, 4, 6, 8)
 RU_INN12 = (3, 7, 2, 4, 10, 3, 5, 9, 4, 6, 8)
 LV_PALATAL = (
+    ("snis", "šņa"), ("znis", "žņa"), ("slis", "šļa"), ("zlis", "žļa"), ("lnis", "ļņa"),
     ("cis", "ča"), ("sis", "ša"), ("zis", "ža"), ("tis", "ša"), ("dis", "ža"),
     ("lis", "ļa"), ("nis", "ņa"), ("pis", "pja"), ("bis", "bja"),
     ("mis", "mja"), ("vis", "vja"), ("ris", "ra"),
@@ -34,12 +36,16 @@ LV_PALATAL = (
 LV_OLD_MAP = (
     ("ie", "ee"), ("Ie", "Ee"), ("ā", "ah"), ("Ā", "Ah"), ("ē", "eh"), ("Ē", "Eh"),
     ("ī", "ih"), ("Ī", "Ih"), ("ū", "uh"), ("Ū", "Uh"), ("š", "sch"), ("Š", "Sch"),
-    ("ž", "sch"), ("Ž", "Sch"), ("v", "w"), ("V", "W"),
+    ("ž", "sch"), ("Ž", "Sch"), ("č", "tsch"), ("Č", "Tsch"), ("v", "w"), ("V", "W"),
     ("ļ", "l"), ("Ļ", "L"), ("ņ", "n"), ("Ņ", "N"), ("ķ", "k"), ("Ķ", "K"), ("ģ", "g"), ("Ģ", "G"),
 )
+LV_OLD_ZC = str.maketrans("zZcC", "sSzZ")
 CYRILLIC_RE = re.compile(r"^[А-ЯЁІЇЄҐЎа-яёіїєґў'-]+$")
 LT_MARKERS = ("ė", "ą", "ę", "į", "ų", "ienė", "aitė", "ytė", "utė", "ūtė")
 LV_MARKERS = ("ā", "ē", "ī", "ļ", "ņ", "ķ", "ģ")
+# Lithuanian-only surname suffixes. Not -onis and -utis (Latvian Ziedonis, Zutis); Latvian Virsaitis is excluded.
+LT_SUFFIX_RE = re.compile(r"((?<!virs)aitis|ionis|ūnas|auskas|inskas|evičius|avičius)$")
+FEMININE_LAST = frozenset("аяaeė")
 
 
 def unique_ordered(items):
@@ -58,10 +64,15 @@ def safe_iso_date(year, month, day):
         return None
 
 
+def ascii_digits(text):
+    # str.isdigit() alone also accepts '²' and other characters that int() rejects.
+    return text.isascii() and text.isdigit()
+
+
 def validate_latvian_code(raw):
     cleaned = raw.strip()
     compact = cleaned[:6] + cleaned[7:] if len(cleaned) == 12 and cleaned[6] == "-" else cleaned
-    if len(compact) != 11 or not compact.isdigit():
+    if len(compact) != 11 or not ascii_digits(compact):
         return {"scheme": "lv_personas_kods", "input": raw, "valid": False, "error": "expected 11 digits (DDMMYY-XXXXX)"}
     expected = (1101 - sum(w * int(d) for w, d in zip(LV_WEIGHTS, compact[:10]))) % 11
     checksum_ok = expected < 10 and int(compact[10]) == expected
@@ -85,7 +96,7 @@ def validate_latvian_code(raw):
 
 def validate_ee_lt_code(raw):
     compact = raw.strip()
-    if len(compact) != 11 or not compact.isdigit():
+    if len(compact) != 11 or not ascii_digits(compact):
         return {"scheme": "ee_lt_personal_code", "input": raw, "valid": False, "error": "expected 11 digits (GYYMMDDSSSC)"}
     r1 = sum(w * int(d) for w, d in zip(EE_LT_W1, compact[:10])) % 11
     r2 = sum(w * int(d) for w, d in zip(EE_LT_W2, compact[:10])) % 11
@@ -109,7 +120,7 @@ def validate_ee_lt_code(raw):
 
 def validate_ru_inn12(raw):
     compact = raw.strip()
-    if len(compact) != 12 or not compact.isdigit():
+    if len(compact) != 12 or not ascii_digits(compact):
         return {"scheme": "ru_inn_individual", "input": raw, "valid": False, "error": "expected 12 digits"}
     c11 = (sum(w * int(d) for w, d in zip(RU_INN11, compact[:10])) % 11) % 10
     c12 = (sum(w * int(d) for w, d in zip(RU_INN12, compact[:11])) % 11) % 10
@@ -133,9 +144,9 @@ def inspect_code(raw, scheme="auto"):
         return {"results": [validate_ru_inn12(cleaned)]}
     if len(cleaned) == 12 and cleaned[6] == "-":
         return {"results": [validate_latvian_code(cleaned)]}
-    if len(cleaned) == 12 and cleaned.isdigit():
+    if len(cleaned) == 12 and ascii_digits(cleaned):
         return {"results": [validate_ru_inn12(cleaned)]}
-    if len(cleaned) == 11 and cleaned.isdigit():
+    if len(cleaned) == 11 and ascii_digits(cleaned):
         return {"results": [validate_latvian_code(cleaned), validate_ee_lt_code(cleaned)]}
     raise ValueError("unsupported code format; expected 11-digit Baltic code (or DDMMYY-XXXXX) or 12-digit Russian INN")
 
@@ -173,12 +184,14 @@ def build_date_code_queries(iso_date, sex=None):
 
 
 def latvian_old_orthography(word):
-    out = word
-    for modern, old in LV_OLD_MAP:
-        out = out.replace(modern, old)
-    if "z" in out:
-        return [out, out.replace("z", "s")]
-    return [out]
+    # Old print had s for modern z and z for modern c (reform order of 30.12.1920); ch was ch in both.
+    full = word.translate(LV_OLD_ZC).replace("zh", "ch").replace("Zh", "Ch")
+    forms = []
+    for out in (word, full):
+        for modern, old in LV_OLD_MAP:
+            out = out.replace(modern, old)
+        forms.append(out)
+    return unique_ordered(forms)
 
 
 def latvian_word_forms(word):
@@ -186,10 +199,14 @@ def latvian_word_forms(word):
     cases, counterparts, notes = [word], [], []
     if low.endswith("is") and len(word) > 3:
         stem = word[:-2]
-        gen = next((word[:-3] + rep for suf, rep in LV_PALATAL if low.endswith(suf)), stem + "a")
+        gen = next((word[:-len(suf)] + rep for suf, rep in LV_PALATAL if low.endswith(suf)), stem + "a")
         cases.extend([gen, stem + "a", stem + "im", stem + "i", stem + "ī"])
         counterparts.append(stem + "e")
         notes.append("Verify -is genitive consonant alternation against an actual record or dictionary.")
+    # Third declension (Ingus): the genitive equals the nominative. Blaus and Landaus are first declension.
+    elif low.endswith("us") and not low.endswith("aus") and len(word) > 3:
+        stem = word[:-2]
+        cases.extend([stem + "um", stem + "u", stem + "ū"])
     elif low.endswith("š") and len(word) > 2:
         stem = word[:-1]
         cases.extend([stem + "a", stem + "am", stem + "u", stem + "ā"])
@@ -319,13 +336,25 @@ def slavic_word_forms(word):
     return unique_ordered(cases), unique_ordered(counterparts), notes
 
 
+def marked_lang(low):
+    if any(m in low for m in LV_MARKERS):
+        return "lv"
+    if any(m in low for m in LT_MARKERS) or LT_SUFFIX_RE.search(low):
+        return "lt"
+    return None
+
+
 def detect_lang(word):
     if CYRILLIC_RE.match(word):
         return "slavic"
     low = word.casefold()
-    if any(m in low for m in LT_MARKERS) or low.endswith(("as", "ys", "us")):
+    marked = marked_lang(low)
+    if marked:
+        return marked
+    # A bare ending is only a guess: Thomas, Kraus, Kowalska and Schulze end the same way.
+    if low.endswith(("as", "ys", "us")):
         return "lt"
-    if any(m in low for m in LV_MARKERS) or low.endswith(("s", "š", "is", "a", "e")):
+    if low.endswith(("s", "š", "is", "a", "e")):
         return "lv"
     return "other"
 
@@ -361,12 +390,56 @@ def dispatch_surname_forms(surname, mode):
     return [surname], [], [], []
 
 
+def is_feminine(form):
+    return form[-1:].casefold() in FEMININE_LAST
+
+
+def double_surname_forms(surname, mode):
+    cases, counterparts, notes, old_forms = dispatch_surname_forms(surname, mode)
+    parts = surname.split("-")
+    per_part = [dispatch_surname_forms(part, mode) for part in parts]
+    notes = unique_ordered(notes + [note for part in per_part for note in part[2]])
+    # Equal counts line the cases up, but not a masculine Slavic part with a feminine one (Книппер-Чехова).
+    if len({(len(part[0]), mode == "slavic" and is_feminine(name)) for name, part in zip(parts, per_part)}) == 1:
+        both = unique_ordered(cases + ["-".join(forms) for forms in zip(*(part[0] for part in per_part))])
+        if both != cases:
+            # The first part of Бонч-Бруевич does not decline, that of Римский-Корсаков does.
+            cases = both
+            notes.append("Double surname: forms with every part declined and with only the last part declined are both listed.")
+    else:
+        notes.append("Double surname: the parts decline differently, so only the last part is varied here; run each part separately.")
+    # A Slavic row lists the other gender first and stems after it; every Baltic counterpart is the other gender.
+    first = 1 if mode == "slavic" else None
+    flips = [[c for c in part[1][:first] if is_feminine(c) != is_feminine(name)] for name, part in zip(parts, per_part)]
+    gendered = [i for i, found in enumerate(flips) if found]
+    # -ая with no row (Подгорная): its masculine form is unknown, so no other-gender surname is built.
+    adjectival = [i for i, (name, found) in enumerate(zip(parts, flips))
+                  if mode == "slavic" and not found and name.casefold().endswith(("ая", "яя"))]
+    built = []
+    if gendered and not adjectival:
+        # A part with no other-gender form (Бонч, Корсак) stays as it is; the others change together.
+        pools = [found or [name] for name, found in zip(parts, flips)]
+        built = ["-".join(combo) for combo in itertools.product(*pools)]
+    # A form that changes the gender of some parts only is dropped; stem hypotheses of the last part pass.
+    last_flips = {"-".join(parts[:-1] + [flip]) for flip in flips[-1]}
+    one_gender = [c for c in built + counterparts
+                  if len({is_feminine(c.split("-")[i]) for i in gendered + adjectival}) < 2]
+    counterparts = unique_ordered(c for c in built + counterparts
+                                  if c in one_gender or (c not in built and c not in last_flips))
+    if old_forms:
+        old_forms = unique_ordered(o for c in cases for o in latvian_old_orthography(c))
+    return cases, counterparts, notes, old_forms
+
+
 def build_name_variants(surname, given=None, father_gen=None, lang="auto"):
     surname = surname.strip()
     if not surname:
         raise ValueError("surname cannot be empty")
     mode = detect_lang(surname) if lang == "auto" else ("slavic" if lang in ("ru", "uk", "be", "slavic") else lang)
-    cases, counterparts, notes, old_forms = dispatch_surname_forms(surname, mode)
+    forms = double_surname_forms if "-" in surname and all(surname.split("-")) else dispatch_surname_forms
+    cases, counterparts, notes, old_forms = forms(surname, mode)
+    if lang == "auto" and mode in ("lv", "lt") and not marked_lang(surname.casefold()):
+        notes = notes + [f"Language '{mode}' was guessed from the ending alone; --lang lv, lt or other overrides it."]
     plain = unique_ordered(s for c in cases + counterparts for s in [strip_diacritics(c)] if s != c and s not in cases)
     result = {
         "surname": surname,
@@ -397,7 +470,7 @@ def main(argv=None):
     group.add_argument("--birth-date", metavar="YYYY-MM-DD", help="build Baltic personal-code search prefixes from a documentary birth date")
     parser.add_argument("--given", help="optional given name (used with --surname)")
     parser.add_argument("--father-genitive", help="optional father's name in genitive for Latvian patronymic queries")
-    parser.add_argument("--lang", choices=("auto", "slavic", "ru", "uk", "be", "lv", "lt"), default="auto")
+    parser.add_argument("--lang", choices=("auto", "slavic", "ru", "uk", "be", "lv", "lt", "other"), default="auto")
     parser.add_argument("--scheme", choices=("auto", "lv", "ee", "lt", "ru-inn"), default="auto")
     parser.add_argument("--sex", choices=("M", "F"), help="optional sex filter for --birth-date")
     args = parser.parse_args(argv)
