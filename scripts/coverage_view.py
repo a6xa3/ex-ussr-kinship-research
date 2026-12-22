@@ -89,6 +89,7 @@ STATUS_KINDS = (
 # partial and completed are deliberately in no set: a failed control is logged as partial
 # (search-result-validation.md, "Control query"), so such rows are reported, not counted as hits.
 FOUND_FORMS = {"found-partial", "found-lead", "found-duplicate"}
+NO_BLOCKER = {"", "нет", "no", "none", "-", "—", "–", "n/a", "н/д"}
 STATUS_HEAD = re.compile(r"[^\s:;(,]*")
 SEPARATORS = r"[\s:;(,—–-]*"
 NO_HIT_AFTER = re.compile(SEPARATORS + r"(?:0(?!\d)|none|nothing|no\b|not\b|нет|ничего|ни\b|не\b)")
@@ -162,9 +163,10 @@ def load_person_variants(register_path, person_id):
     recorded, seen = [], set()
     for field in ("preferred_label", "names_as_written", "normalized_name_variants"):
         for piece in VARIANT_SPLIT.split(target.get(field) or ""):
-            cleaned = piece.strip(" \t\r\"'«»")
+            # A date after a name is cut off; a piece that still has a digit is a date or an ID, not a name.
+            cleaned = re.sub(r"[\s,]+\d[\d.\s–—-]*$", "", piece.strip(" \t\r\"'«»"))
             key = cleaned.casefold()
-            if len(cleaned) >= 2 and not cleaned.isdigit() and key not in seen:
+            if len(cleaned) >= 2 and not any(ch.isdigit() for ch in cleaned) and key not in seen:
                 seen.add(key)
                 recorded.append(cleaned)
     derived = []
@@ -185,7 +187,20 @@ def variant_in_queries(variant, queries_blob):
 
 
 def row_is_blocked(row):
-    return status_kind(row) == "blocked" or bool((row.get("blocker") or "").strip())
+    kind = status_kind(row)
+    blocker = (row.get("blocker") or "").strip().strip(" \t.").casefold()
+    return kind == "blocked" or (blocker not in NO_BLOCKER and kind != "positive")
+
+
+def attempt_key(row):
+    # filters are part of the search: the same query with other filters is another attempt.
+    return tuple((row.get(field) or "").strip().casefold() for field in ("source_or_domain", "query", "filters"))
+
+
+def carried_out_set(rows):
+    # A blocked attempt is no longer open once the same query on the same source ran to a hit or a zero.
+    return {attempt_key(row) for row in rows
+            if all(attempt_key(row)[:2]) and status_kind(row) in ("positive", "zero") and not row_is_blocked(row)}
 
 
 def row_is_uncontrolled_zero(row, controlled_domains):
@@ -212,18 +227,23 @@ def controlled_domain_set(all_rows):
 
 def build_critic(target_entries, all_rows, person=None, register_path=None):
     all_channels = ("search_engines",) + tuple(name for name, _ in CHANNEL_RULES)
-    checked, goal_only, unclassified, blocked, zero_uncontrolled, unread = set(), set(), [], [], [], []
+    checked, in_source, goal_only, unclassified, blocked, zero_uncontrolled, unread = set(), set(), set(), [], [], [], []
     controlled = controlled_domain_set(all_rows)
+    # Only the rows this summary evaluates: another person's run does not close this person's blocked attempt.
+    carried_out = carried_out_set([entry["row"] for entry in target_entries])
     for entry in target_entries:
         row = entry["row"]
         sid = row["search_id"].strip()
         domain = (row.get("source_or_domain") or "").strip()
         channels = classify_channels(row)
-        checked.update(channels)
+        is_blocked = row_is_blocked(row)
+        in_source.update(channels)
+        if not is_blocked:
+            checked.update(channels)
         goal_only.update(classify_channels(row, "research_goal"))
         if domain and not channels and domain not in unclassified:
             unclassified.append(domain)
-        if row_is_blocked(row):
+        if is_blocked and attempt_key(row) not in carried_out:
             blocked.append({"search_id": sid, "source_or_domain": domain,
                             "result_status": row.get("result_status", ""),
                             "blocker": row.get("blocker", "")})
@@ -236,7 +256,7 @@ def build_critic(target_entries, all_rows, person=None, register_path=None):
         "evaluated_rows": len(target_entries),
         "channels_checked": [ch for ch in all_channels if ch in checked],
         "channels_unchecked": [ch for ch in all_channels if ch not in checked],
-        "channels_named_in_goal_only": [ch for ch in all_channels if ch in goal_only and ch not in checked],
+        "channels_named_in_goal_only": [ch for ch in all_channels if ch in goal_only and ch not in in_source],
         "unclassified_sources": unclassified,
         "zero_without_control": zero_uncontrolled,
         "blocked_or_pending": blocked,
@@ -314,7 +334,7 @@ def build_view(paths, person=None, terms=(), separate_cases=False, *, exact_refe
             if not search_id or scoped_id in seen:
                 raise ValueError(f"{path}:{reader.line_num}: missing or duplicate search_id {search_id!r}")
             seen.add(scoped_id)
-            all_rows.append(row)
+            all_rows.append((str(path), row))
             ids = set(split_ids(row.get("target_person_ids", "")))
             matches_term = matches_terms(row, folded_terms, reference_pattern)
             entry = {"log": str(path), "ending_line": reader.line_num, "row": row,
@@ -338,8 +358,13 @@ def build_view(paths, person=None, terms=(), separate_cases=False, *, exact_refe
                 result["selected"].append(entry)
     if critic:
         target_entries = result["selected"] + result["context"] if person else result["selected"]
-        result["critic"] = build_critic(target_entries, all_rows, person=person,
-                                        register_path=person_register)
+        # Independent cases share no IDs, hits or controls: one summary per log.
+        logs = [str(path) for path in paths] if separate_cases else [None]
+        summaries = [build_critic([e for e in target_entries if log in (None, e["log"])],
+                                  [row for row_log, row in all_rows if log in (None, row_log)],
+                                  person=person, register_path=person_register) for log in logs]
+        result["critic"] = ([dict({"log": log}, **summary) for log, summary in zip(logs, summaries)]
+                            if separate_cases else summaries[0])
     return result
 
 

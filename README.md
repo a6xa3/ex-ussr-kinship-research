@@ -143,7 +143,7 @@ references/
   russia-records-access.md       Russian ЗАГС certificates, repression and rehabilitation files, burials
   saint-petersburg-leningrad.md  St Petersburg, Petrograd and Leningrad: 20th-century urban routes
   orenburg-chelyabinsk-verkhneuralsk.md  Chelyabinsk and Verkhneuralsk districts of Orenburg Governorate
-  regional-source-routes.md      historical Belarus and Ukraine, by jurisdiction and record type
+  regional-source-routes.md      historical Belarus and Ukraine, Baltic states, Moldova, South Caucasus and Central Asia, by jurisdiction and record type
   regional-routes-mari-pavlodar-uzbekistan.md  regional routes for Mari El, Pavlodar and Uzbekistan
   armenia-south-caucasus.md      Armenia and the South Caucasus: names, communities and archives
   uaroots.md                     UaRoots: from catalog or index to record
@@ -173,6 +173,7 @@ scripts/                         init_case.py, hash_artifact.py, audit_evidence.
                                  coverage_checklist.py (select coverage topics with shared guidance)
                                  find_sources.py (search the local catalogue by region or text)
                                  coverage_view.py (review prior searches in private CSV logs)
+                                 key_variants.py (offline surname search forms; check digits of Baltic personal codes and the Russian INN)
                                  gedcom_sources.py (list source leads in a supplied tree)
                                  check_gedcom.py (optional GEDCOM lint), and shared local analysis modules
 scripts/locales/                 message translations (ru.json)

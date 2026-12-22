@@ -93,12 +93,12 @@ If an inventory search returns only adjacent years, try the parish name and targ
 
 ## Cross-regional routes
 
-| Question or route | Exact catalogue label |
-| --- | --- |
-| Belarus and Ukraine parish indexes where geography, years and act type fit | `Geneteka (Polskie Towarzystwo Genealogiczne)` |
-| Compare compiler-reported archive and digitization routes | `Указатель архивных описей и АИС Дмитрия Кудинова` |
-| Identify a catalogue item, film or authorized image | `FamilySearch: каталог и просмотр изображений` |
-| Select relevant historical collections and text searches | `Яндекс «Поиск по архивам»` |
-| Historical Galicia or other eastern holdings, when jurisdiction fits | `AGAD (Варшава)` |
-| Candidate surviving nominal census schedules, where applicable | `Каталог сохранившихся переписных листов 1897 г.` |
-| Candidate census fonds and their actual contents | `Архивные фонды Первой всеобщей переписи населения 1897 г.` |
+| Question or route | Exact catalogue label | Regions served (--region values) |
+| --- | --- | --- |
+| Belarus, Ukraine and Lithuania parish indexes where geography, years and act type fit | `Geneteka (Polskie Towarzystwo Genealogiczne)` | belarus, ukraine, baltic |
+| Compare compiler-reported archive and digitization routes | `Указатель архивных описей и АИС Дмитрия Кудинова` | belarus, ukraine |
+| Identify a catalogue item, film or authorized image | `FamilySearch: каталог и просмотр изображений` | all |
+| Select relevant historical collections and text searches | `Яндекс «Поиск по архивам»` | all |
+| Historical Galicia or other eastern holdings, when jurisdiction fits | `AGAD (Варшава)` | belarus, ukraine, baltic |
+| Candidate surviving nominal census schedules, where applicable | `Каталог сохранившихся переписных листов 1897 г.` | belarus, ukraine, baltic |
+| Candidate census fonds and their actual contents | `Архивные фонды Первой всеобщей переписи населения 1897 г.` | all |
