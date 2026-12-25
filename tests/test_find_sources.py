@@ -227,6 +227,94 @@ class FindSourcesTest(unittest.TestCase):
         self.assertEqual(finder.concepts("перапіс"), finder.concepts("census"))
         self.assertFalse(finder.concepts("перапіс") & finder.concepts("переписка"))
 
+    def test_suggestions_know_the_places_of_every_region(self):
+        # One row per country, and three places of their own: a hint adds countries, it replaces nothing.
+        names = ("Эстония Латвия Литва Беларусь Украина Молдова Грузия Армения Азербайджан Казахстан Кыргызстан "
+                 "Таджикистан Туркменистан Узбекистан Ковно Кавказ Туркестан").split()
+        rows = list(finder.catalogue("".join(f"| A | {name} | url | |\n" for name in names)))
+        places = {
+            "Эстония": "Эстонская ССР, Estonia, Estland, Эстляндская губерния, Eesti, Таллинн, Tallinn, Ревель, из Ревеля, "
+                       "к Ревелю, в Ревеле, Ревельский уезд, Reval, Тарту, Дерпт, Tartu, Dorpat",
+            "Латвия": "Курляндская губерния, Kurland, Courland",
+            "Эстония Латвия": "Лифляндская губерния, Ліфляндская губерня, Livland, Livonia",
+            "Литва": "Lietuvos",
+            "Литва Ковно": "Ковенская губерния, Ковенська губернія, Ковно, Каунас, Kaunas, Kowno",
+            "Литва Беларусь": "Виленская губерния, Віленская губерня, Віленська губернія",
+            "Молдова": "Молдавская ССР, Молдавська РСР, Молдавия, Молдавія, Moldova, Moldavia, Кишинёв, Кишинэу, "
+                       "Kishinev, Chisinau, Chişinău, Chișinău",
+            "Молдова Украина": "Бессарабия, Бессарабии, Бессарабию, Бессарабией, Бессарабская губерния, Бессарабія, "
+                               "бессарабська, Bessarabia, Basarabia",
+            "Грузия": "Грузию, Грузией, Грузинская ССР, საქართველო, Georgia, Тбилиси, Tbilisi, Тифлисская губерния, "
+                      "Tiflis, Кутаисская губерния, Kutaisi",
+            "Армения": "Армению, Армянская ССР, Հայաստան, Armenian, Ереван, Эривань, Erevan, Yerevan, Erivan",
+            "Армения Азербайджан": "Эриванская губерния, Елисаветпольская губерния, Елизаветполь, Elisavetpol, "
+                                   "Elizavetpol",
+            "Азербайджан": "Azərbaycan, Azerbaijani, Baku, Bakı, Бакинская губерния, бакинцы",
+            "Кавказ": "Кавказа, Кавказский край, Caucasus, Закавказье, Transcaucasia",
+            "Казахстан": "Казахская ССР, Kazakh SSR, қазақ, Алматы, Almaty, Алма-Ата, из Алма-Аты, в Алма-Ате, "
+                         "в Алма-Ату, Алма-Атою, под Алма-Атой, Алма Ата, Алма‑Ата, Алма‐Ата, Алма–Ата, Алма—Ата, "
+                         "Alma-Ata, Alma Ata, Alma–Ata, Алма-Атинская область, Акмолинская область, Акмола, из Акмолы, "
+                         "Akmola, Akmolinsk, Семипалатинская область, Semipalatinsk, Тургайская область, Тургай, "
+                         "Turgai, Turgay",
+            "Кыргызстан": "Кыргызская Республика, Kyrgyz, Пишпек, Бишкек, Bishkek",
+            "Казахстан Кыргызстан": "Киргизская ССР, киргизы, Kirghizia, Kirgizia, Семиреченская область, Semirechye",
+            "Таджикистан": "Таджикская ССР, Тоҷикистон, Tadzhikistan, Tadjikistan, Tajik, Душанбе, Dushanbe, "
+                           "Сталинабад, Stalinabad",
+            "Туркменистан": "Туркмения, Türkmenistan, Turkmen, Ашхабад, Асхабад, Ашгабат, Ashkhabad, Ashgabat",
+            "Туркестан": "Туркестанский край, Turkestan",
+            "Казахстан Туркменистан": "Закаспийская область, Transcaspian",
+            "Казахстан Узбекистан": "Сыр-Дарьинская область, Сыр‑Дарья, Сыр–Дарья, Сырдарьинская область, "
+                                    "Сырдария, Syr-Darya, Syrdarya",
+            "Таджикистан Узбекистан": "Самаркандская область, Samarkand",
+            "Кыргызстан Таджикистан Узбекистан": "Ферганская область, Fergana",
+        }
+        for expected, queries in places.items():
+            for query in queries.split(", "):
+                with self.subTest(place=query):
+                    found = {row.label for row in finder.suggestions(rows, [query], None, None, set())}
+                    self.assertEqual(found, set(expected.split()))
+        keys = {group[0] for group in finder.PLACES}
+        self.assertEqual(finder.PLACE_KEYS, keys | {"рига", "баку"})
+        for place, hinted in finder.COUNTRY_HINTS.items():
+            self.assertTrue(set(hinted.split()) <= keys - set(finder.COUNTRY_HINTS) and place in finder.PLACE_KEYS, place)
+        self.assertTrue(finder.concepts("Грузия, Баку и Алма-Ата") >= {"грузия", "баку", "алмат"})
+        for other in ("Грузино", "грузили", "Georgiev", "Бессарабка", "Молдаванка", "Кишинцев", "ревел", "revolution",
+                      "Тартаковский", "Ковнер", "Виленкин", "Курлов", "Кутаев", "Бакулин", "Bakunin", "Baker", "Baki",
+                      "Бакина", "Кабакинский", "Казань", "казаки", "алмаз", "Алма Атаева", "Акмолдаев", "Тургенев",
+                      "Turganov", "Семирадский", "Самара", "Фергюсон", "сыр, Дарья", "Сыр Дарья Ивановна", "сыр-бор"):
+            self.assertFalse(finder.concepts(other) & finder.PLACE_KEYS, other)
+        # The catalogue's own rows for the region lead its routes.
+        for query, region, site in (
+                ("Эстляндская губерния", "baltic", "ra.ee"), ("Ковенская губерния", "baltic", "epaveldas.lt"),
+                ("Бессарабия", "moldova", "arhiva.gov.md"), ("Тифлисская губерния", "caucasus", "archive.gov.ge"),
+                ("Бакинская губерния", "caucasus", "milliarxiv.gov.az"), ("Закавказье", "caucasus", "prlib.ru/item/417311"),
+                ("Казахская ССР", "central-asia", "cga.kz"), ("Семиреченская область", "central-asia", "archive.kg")):
+            with self.subTest(query=query):
+                labels = finder.regional_labels(self.routes, region)
+                routed = [row.url for row in finder.suggestions(self.rows, [query], None, None, labels)
+                          if row.label in labels]
+                self.assertTrue(any(site in url for url in routed[:3]), routed[:3])
+
+    def test_topics_in_the_wording_of_the_regional_rows(self):
+        rows = list(finder.catalogue("| A | LVA: депортированные 14.06.1941 | url | |\n"
+                                     "| A | Saaga | url | сканы церковных книг |\n"
+                                     "| A | Департамент полиции | url | церковный староста, церковная книгопечатня, "
+                                     "перепись СССР, списки из Молдавской ССР |\n"
+                                     "| A | Эстония | url | |\n"))
+        self.assertEqual([finder.priority(row, "repression", None)[0] for row in rows], [True, False, False, False])
+        self.assertEqual([finder.priority(row, "parish", None)[0] for row in rows], [False, True, False, False])
+        for query in ("депортация", "deported"):
+            self.assertEqual(finder.suggestions(rows, [query], None, None, set()), rows[:1], query)
+        for query in ("метрические книги", "церковные  книги", "церковною книгою", "parish registers"):
+            self.assertEqual(finder.suggestions(rows, [query], None, None, set()), rows[1:2], query)
+        for query in ("Эстонская ССР", "Эстонская АССР", "Estonian SSR"):
+            self.assertEqual(finder.suggestions(rows, [query], None, None, set()), rows[3:], query)
+        self.assertEqual(finder.suggestions(rows, ["СССР"], None, None, set()), rows[2:3])
+        # A church-book query for a place without such rows still leads with the place.
+        hits = finder.suggestions(self.rows, ["церковные книги Ташкент"], None, None, set())
+        self.assertTrue(all("tashkent" in row.raw or "Ташкент" in row.raw for row in hits[:2]),
+                        [row.label for row in hits[:2]])
+
     def test_ukrainian_routes_by_question_without_provider_names(self):
         labels = finder.regional_labels(self.routes, "ukraine")
         cases = [

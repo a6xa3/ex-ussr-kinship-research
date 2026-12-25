@@ -33,6 +33,18 @@ def host(locator):
         return ""
 
 
+def addresses(cell):
+    """A catalogue cell can hold more than one address."""
+    return [url.rstrip(").,;") for url in re.findall(r"https?://[^\s`]+", cell, re.I)] or [cell]
+
+
+def entry_hosts(cell):
+    """Hosts a cell names by a root or language page. A deeper address is one collection of a portal."""
+    language = "ru|en|uk|ua|be|by|lt|lv|et|ee|ro|md|ka|ge|hy|am|az|kk|kz|uz|ky|kg|tg|tj|tk|tm|pl|de|fi"
+    return {host(url) for url in addresses(cell)
+            if re.fullmatch(rf"/?(?:(?:{language})/?)?", urlsplit(url).path)}
+
+
 def marker(scope, kind, key):
     return "followup=" + fingerprint([scope, kind, key])[:20]
 
@@ -63,7 +75,7 @@ def annotate(scope, kind, key, rows, valid_ids, label=""):
         if logged(row["filters"], token):
             matches.append(row)
         elif source and (source == key or source == label or
-                         (kind != "question" and host(source) and host(source) == host(key))):
+                         (kind != "question" and host(source) and host(source) in map(host, addresses(key)))):
             context.append(row["search_id"])
     state = "review-context" if context else "no-linked-check"
     if matches:
@@ -93,10 +105,21 @@ def archive_matches(catalogue, reference):
         code = "НИАБ"
     # Trust the catalogue's spelling to distinguish ДАДнО from a word like Фонд.
     prefix = re.compile(r"\b" + re.escape(code) + r"\b", re.I)
+    # «ЦГА РК» is not «ЦГА Москвы». Where a label names its repository after the acronym, a reference
+    # that gives a known place or an abbreviation before its fond or first number has to share it.
+    # Other words filter nothing.
+    lead = re.split(r"\d|\b(?:фонд\w*|fonds?|оп|опис\w*|дел[оа])\b", reference[match.end():], flags=re.I)[0]
+    places = find_sources.concepts(lead) & find_sources.PLACE_KEYS
+    codes = {word.casefold() for word in re.findall(r"[^\W\d_]{2,}", lead)
+             if sum(c.isupper() for c in word) > 1} - {code.casefold()}
     hits = []
     for row in catalogue:
         found = prefix.search(row.label)
         if found and sum(c.isupper() for c in found[0]) >= 2:
+            if (places or codes) and re.match(r"\s+[А-ЯЁІЇЄҐ]", row.label[found.end():]) and not (
+                    places & find_sources.concepts(row.label)
+                    or codes & set(re.findall(r"[^\W\d_]+", row.label.casefold()))):
+                continue
             hits.append(row)
     fond = re.match(r"[\s,]*(?:ф\.|фонд[ау]?|fond)?\s*№?\s*((?:[^\W\d_]-)?\d+)\b(?![-–—]\w)",
                     reference[match.end():], re.I)
@@ -129,7 +152,7 @@ def routes(scope, regions, title, rows, valid_ids, reference, links):
     # Promote existing regional entry points reached by deeper links from this case.
     # A shared host on a large portal is too broad to select a collection.
     cited_hosts = {host(url) for url in links if url.lower().startswith(("https://", "http://"))}
-    cited = [r for r in selected if host(r.url) in cited_hosts and urlsplit(r.url).path in ("", "/")]
+    cited = [r for r in selected if entry_hosts(r.url) & cited_hosts]
     for row in dict.fromkeys(direct + cited + ranked + fallback):
         yield {"label": row.label, "url": row.url, "line": row.line, "grade": row.grade,
                "reason": ("archive" if row in direct else "cited-host" if row in cited else
