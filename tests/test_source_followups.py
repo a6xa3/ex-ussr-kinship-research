@@ -144,6 +144,74 @@ class Followups(unittest.TestCase):
         for ref in ("НГАБ 2567", "НИАБ, ф. 2567"):
             self.assertIn("2567", sf.archive_matches(catalogue, ref)[0].label)
 
+    def test_every_address_of_a_catalogue_cell_counts(self):
+        self.assertEqual(sf.addresses("https://a.example/x ; API `HTTPS://b.example/api?q=<n>`, [c](http://c.example)"),
+                         ["https://a.example/x", "HTTPS://b.example/api?q=<n>", "http://c.example"])
+        self.assertEqual(sf.addresses("see https://a.example/x. Also https://b.example/y, and (https://c.example/z); "
+                                      "https://d.example/x;y"),
+                         ["https://a.example/x", "https://b.example/y", "https://c.example/z", "https://d.example/x;y"])
+        self.assertEqual(sf.addresses("no address"), ["no address"])
+        # A root or language page stands for the host. A deeper address is one collection of a portal.
+        self.assertEqual(sf.entry_hosts("https://deep.example/books ; https://www.lang.example/ru ; "
+                                        "http://root.example ; https://slash.example/ ; https://uk.example/uk/ ; "
+                                        "https://two.example/az/x ; https://section.example/db/ ; no.example ; "
+                                        "https://en.example/en/ ; https://fi.example/fi ; https://upper.example/RU ; "
+                                        "https://three.example/rus"),
+                         {"lang.example", "root.example", "slash.example", "uk.example", "en.example", "fi.example"})
+        log = [dict(search_id="S" + str(n), target_person_ids="P-1", source_or_domain=source)
+               for n, source in enumerate(("cemety.lt", "kapines.vilnius.lt", "other.example"), 1)]
+        self.write("search-log", log)
+        for cited, reason in (("https://cemety.lt/public/deceaseds/1", "cited-host"),
+                              ("https://kapines.vilnius.lt/kapines/3", "regional")):
+            self.write("artifact-register", [dict(artifact_id="A-1", person_ids="P-1", source_url_or_path=cited)])
+            routes = self.invoke("--region", "baltic", "--record", "census")["routes"]
+            row = next(r for r in routes if "kapines.vilnius.lt" in r["url"])
+            self.assertEqual((row["reason"], row["context"]), (reason, ["S1", "S2"]))
+        self.write("artifact-register", [dict(artifact_id="A-1", person_ids="P-1",
+                                              source_url_or_path="https://milliarxiv.gov.az/az/fondlar")])
+        routes = self.invoke("--region", "caucasus", "--record", "census")["routes"]
+        self.assertEqual([r["url"] for r in routes if r["reason"] == "cited-host"], ["https://milliarxiv.gov.az/az"])
+
+    def test_shared_acronym_needs_the_repository_the_reference_names(self):
+        catalogue = list(sf.find_sources.catalogue((sf.find_sources.REFERENCES / "seed-sources.md")
+                                                    .read_text(encoding="utf-8")))
+
+        def labels(reference):
+            return [row.label for row in sf.archive_matches(catalogue, reference)]
+
+        shared = labels("ЦГА")
+        self.assertGreater(len(shared), 2)
+        # Neither a place the vocabulary knows nor an abbreviation: the reference stays as ambiguous as it is.
+        # The same for whatever follows the first number or a word for the fond, inventory or file.
+        for reference in ("ЦГА ф. 5", "ЦГА, Фонд 5", "ЦГА ФОНД 5", "ЦГА FOND 5", "ЦГА. Ф. 5. Оп. 1. Д. 2", "ЦГА Оп. 1 Д. 2",
+                          "ЦГА ОП. 1 Д. 2", "ЦГА опись 3, дело 12", "ЦГА ОПИСЬ РК", "ЦГА ДЕЛО РК", "ЦГА метрические книги",
+                          "ЦГА Метрические книги", "ЦГА Коллекция карт 5", "цга рк ф. 44", "ЦГА Республики Мордовия",
+                          "ЦГА ф. 5 (Алматы)", "ЦГА ф. 44, РК", "ЦГА ф. 5 РК"):
+            self.assertEqual(labels(reference), shared, reference)
+        for reference in ("ЦГА РК ф. 44", "ЦГА РУз ф. 1", "ЦГА КР", "ЦГА АР ф. 1", "ЦГА МО", "ЦГА КазССР, ф. 5",
+                          "ЦГА Казахстана", "ЦГА Казахской ССР ф. 5", "ЦГА Республики Казахстан ф. 44",
+                          "ЦГА Республики Узбекистан", "ЦГА Республики Казахстан (ЦГА РК) ф. 44", "ЦГА, Алматы, ф. 44",
+                          "ЦГА (Алматы) ф. 44", "ЦГА РФ ф. 1", "ЦГИА Грузии ф. 489", "ЦГИА (Тбилиси) ф. 489",
+                          "ЦГИА Украины, ф. 127"):
+            self.assertEqual(labels(reference), [], reference)
+        for place, references in (
+                ("Москвы", ("ЦГА Москвы, ф. 203", "ЦГА Москва ф. 203", "ЦГА г. Москвы", "ЦГА города Москвы ф. 203",
+                            "ЦГА Москвы, ЦХД до 1917 г., ф. 203", "ЦГА Москвы, Россия, ф. 203")),
+                ("Мордовия", ("ЦГА РМ ф. 5",)),
+                ("Петербурга", ("ЦГА СПб ф. 1", "ЦГА ИПД СПб. Ф. 24. Оп. 2", "ЦГИА СПб. Ф. 19. Оп. 125",
+                                "ЦГИА Санкт-Петербурга ф. 19", "ЦГИА Метрические книги", "цгиа ф. 19"))):
+            for reference in references:
+                found = labels(reference)
+                self.assertTrue(len(found) == 1 and place in found[0], (reference, found))
+        # A label that names no repository in Cyrillic after its acronym takes any reference to it.
+        for named, bare in (("РГАДА Украины", "РГАДА"), ("ЦДІАК РК", "ЦДІАК"), ("MNL OL Казахстан", "MNL")):
+            self.assertTrue(labels(bare) and labels(named) == labels(bare), named)
+        self.write("artifact-register", [dict(artifact_id="A-1", person_ids="P-1",
+                                              archival_reference="ЦГА РК ф. 44")])
+        routes = self.invoke("--region", "central-asia", "--record", "census",
+                             "--artifact", "A-1", "--event", "household")["routes"]
+        self.assertNotIn("archive", [r["reason"] for r in routes])
+
     def test_continued_urls_keep_physical_lines_and_logical_owner(self):
         path = self.case / "split.ged"
         path.write_text("0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n"

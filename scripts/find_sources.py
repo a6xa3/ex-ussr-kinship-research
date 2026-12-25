@@ -28,7 +28,7 @@ REGIONS = {
 PARISH = r"приход(?!и\w|[яь]|н?о[-‑–—]?расх)"
 # Regular expressions: «военн» must not match inside «межвоенный», nor «могил» in «Могилёв».
 HINTS = {
-    "parish": ("parish", "church book", "метрик", "метрич", PARISH, "параф", "исповед"),
+    "parish": ("parish", "church book", "метрик", "метрич", PARISH, "параф", "исповед", r"церковн\w+\s+книг(?!о)"),
     "revision": ("revision", "ревиз", "ревіз"),
     # Not «переписка», «переписок», «переписочный», «переписывать», «переписан». Ukrainian «переписами» and
     # «переписувач» (the enumerator) stay.
@@ -37,7 +37,7 @@ HINTS = {
     "periodicals": ("периодик", "газет", "вестник", "periodical", "newspaper", "епархиальн"),
     "cemetery": ("кладбищ", "захоронен", "некропол", r"могил(?![еёі]в)", "cemetery", "burial", "grave"),
     "military": (r"(?<![а-яё])военн", "войн", "арми", "военноплен", "military", "casualt", "award", "наград"),
-    "repression": ("репресс", "депортац", "террор", "реабилит", "спецпосел", "repress", "deport"),
+    "repression": ("репресс", "депорт", "террор", "реабилит", "спецпосел", "repress", "deport"),
     "probate": ("наследств", "нотари", "судебн", "probate", "inheritance", "mantojum", "сенатские объявления"),
 }
 YEAR = re.compile(r"(?<!\d)([12]\d{3})(?:\s*[-–—]\s*([12]\d{3})(?!\d)|(?=\s+(?:г\.|год|р\.|рок)))")
@@ -181,9 +181,61 @@ PLACES = tuple(tuple(group.split()) for group in (
 ))
 PLACE_KEYS = {group[0] for group in PLACES} | {"рига"}
 COUNTRY_HINTS = {"вильнюс": "литва", "ташкент": "узбек"}
+# The fork's other regions: countries, capitals, and the governorates and oblasts of 1914.
+# The value names the countries whose finding aids such a place also suggests.
+# Inflected forms stand where a bare stem is another word: Грузино, Бессарабка, Молдаванка, «ревел».
+# The first group that takes a word wins: «казахстан» stays with upstream's group above,
+# and «эриванск» comes before «эриван».
+REGIONAL_PLACES = {
+    "эстон эстлянд eesti estoni estland": "",
+    "таллин ревель ревеля ревелю ревеле tallinn reval": "эстон",
+    "тарту дерпт tartu dorpat": "эстон",
+    "лифлянд ліфлянд livland livoni": "латви эстон",
+    "курлянд kurland courland": "латви",
+    "ковенск ковенськ ковно каунас kaunas kowno": "литва",
+    "виленск віленск віленськ": "литва беларус",
+    "lietuv": "литва",
+    "молдов молдави молдаві молдавск молдавськ moldov moldavi": "",
+    "бессараби бессарабі бессарабск бессарабськ bessarabi basarabi": "молдов украин",
+    "кишинев кишинэу chișinău chişinău chisinau kishinev": "молдов",
+    "грузия грузии грузию грузией грузинск georgia საქართველო": "",
+    "тбилис тифлис tbilis tiflis": "грузия",
+    "кутаис kutais": "грузия",
+    "армени армян armeni հայաստան": "",
+    "эриванск": "армени азербайджан",
+    "ереван эриван yerevan erevan erivan": "армени",
+    "азербайджан azerbaijan azərbaycan": "",
+    "елисаветпол елизаветпол elisavetpol elizavetpol": "азербайджан армени",
+    "кавказ закавказ caucas transcaucas": "",
+    "казах қазақ kazakh": "казахстан",
+    "алмат almat": "казахстан",
+    "акмола акмолы акмоле акмолинск akmola akmolinsk": "казахстан",
+    "семипалатинск semipalatinsk": "казахстан",
+    "тургай turgai turgay": "казахстан",
+    "кыргыз kyrgyz": "",
+    # Before 1925 «киргизы» and the Киргизская АССР meant the Kazakhs and their land.
+    "киргиз kirghiz kirgiz": "кыргыз казахстан",
+    "бишкек пишпек bishkek": "кыргыз",
+    "таджик тоҷик tajik tadzhik tadjik": "",
+    "душанбе сталинабад dushanbe stalinabad": "таджик",
+    "туркмен türkmen turkmen": "",
+    "ашхабад ашгабат асхабад ashgabat ashkhabad": "туркмен",
+    "туркестан turkestan": "",
+    "семиреч semirech": "казахстан кыргыз",
+    "сырдарь сырдари syrdar": "казахстан узбек",
+    "самарканд samarkand": "узбек таджик",
+    "ферган fergan": "узбек кыргыз таджик",
+    "закасп transcasp": "туркмен казахстан",
+}
+PLACES += tuple(tuple(group.split()) for group in REGIONAL_PLACES)
+PLACE_KEYS |= {group.split()[0] for group in REGIONAL_PLACES} | {"баку"}
+COUNTRY_HINTS.update({group.split()[0]: countries for group, countries in REGIONAL_PLACES.items() if countries})
+COUNTRY_HINTS["баку"] = "азербайджан"
+STEMS += (("депорт", "deport"),)
 VOCABULARY = STEMS + PLACES
 IGNORE = set("для или как где ищу найти искать про год года книги книг кнігі предка архив архивов "
              "область области області губернии губерния без под году какой the for and records during name unknown".split())
+IGNORE |= {"сср", "асср", "ssr"}
 
 
 def concepts(text):
@@ -198,10 +250,16 @@ def concepts(text):
     # Match inventory inflections without counting описание / описання.
     text = re.sub(r"\b(?:опис(?:ь|и|ей|ью|ям|ями|ях|у|ів|ом|ам|ами|ах)?|inventor(?:y|ies))\b", "описи", text)
     text = re.sub(r"\b(?:r[iī]gas?|риг[аеуи]|ригой|рижск\w*)\b", "рига", text)
+    # Too short for prefixes: «баку» would take Бакулин, «алма» would take алмаз.
+    text = re.sub(r"\b(?:bak[uı]|бакин(?:ск|ц)\w*)\b", "баку", text)
+    text = re.sub(r"\b(?:алма[-‐‑–— ]ат(?:[аыеу]|ой|ою|инск\w*)|alma[-‐‑–— ]ata)\b", "алматы", text)
+    text = re.sub(r"\b(сыр|syr)[-‐‑–—](?=дар|dar)", r"\1", text)
     text = re.sub(r"\bпамятн\w* книж(?:к\w*|ек)\b", "памятныекнижки", text)
     # Distinguish the governorate from the town of Подольск near Moscow.
     text = re.sub(r"\bподольск\w*\s+губерни\w*", "подолия", text)
     text = re.sub(r"\b(?:parish|baptism(?:al)?) (?:registers?|records?|books?)\b", "метрики приход", text)
+    # One topic: two would outrank the place asked for.
+    text = re.sub(r"\bцерковн\w+\s+книг(?:[аиуе]|ой|ою|ам|ами|ах)?\b", "метрики", text)
     text = re.sub(r"\b(?:пропа(?:л[аи]?|вш\w*) без вести|без вести пропавш\w*|missing in action|зник\w* безвісти)\b",
                   "пропавшие", text)
     text = re.sub(r"\b(?:перв\w* миров\w*|перш\w* світов\w*|world war (?:i|one|1)|wwi|ww1)\b", "пмв", text)
@@ -228,7 +286,8 @@ def suggestions(rows, terms, record, year, labels):
     check_labels(rows, labels)
     wanted = concepts(" ".join(terms)) - IGNORE
     # Also look for country-level finding aids. A hit does not establish local coverage.
-    wanted.update(country for city, country in COUNTRY_HINTS.items() if city in wanted)
+    wanted.update(country for city, countries in COUNTRY_HINTS.items() if city in wanted
+                  for country in countries.split())
     if not wanted:
         raise ValueError("supply a topic or place of at least three letters, or a labeled fond number")
 
