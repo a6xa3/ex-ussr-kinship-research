@@ -150,7 +150,7 @@ Use `references/ex-ussr-locale-guide.md` for boundary or language shifts, distor
 
 For unknown parents or candidate families use `references/source-strategy.md` §2. Reuse supplied records and local indexes. Treat hits and participants as leads pending source and identity checks. Seek a distinguishing record.
 
-For Belarus or Ukraine, [compare regional leads and GEDCOM citations with past searches](references/source-followups.md) when planning follow-ups. The optional `scripts/source_followups.py` suggests checks for a parent after an event is reviewed.
+For the regions of `references/regional-source-routes.md`, [compare regional leads and GEDCOM citations with past searches](references/source-followups.md) when planning follow-ups. The optional `scripts/source_followups.py` suggests checks for a parent after an event is reviewed.
 
 Select scan, access and institutional guides from the Reference map.
 
