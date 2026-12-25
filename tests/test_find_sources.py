@@ -89,21 +89,30 @@ class FindSourcesTest(unittest.TestCase):
 
         for hint, text in (("periodicals", "Губернские газеты"), ("cemetery", "Братские могилы"),
                            ("military", "Военно-исторический архив"), ("repression", "Списки депортации"),
-                           ("probate", "Наследственные дела"), ("census", "Переписные листы и итоги переписей"),
-                           ("census", "Матеріали перепису 1897 р."), ("parish", "Приходские книги и списки приходов")):
+                           ("probate", "Наследственные дела"), ("census", "Переписные листы"),
+                           ("census", "Итоги переписей"), ("census", "Матеріали перепису 1897 р."),
+                           ("census", "За переписами 1897 і 1926 рр."), ("census", "Списки переписувачів"),
+                           ("parish", "Приходские книги"), ("parish", "Списки приходов"),
+                           ("parish", "Приходи Полтавської єпархії"), ("parish", "Церковноприходская школа"),
+                           ("parish", "Бесприходное духовенство")):
             with self.subTest(hint=hint):
                 self.assertTrue(hinted(hint, text))
                 self.assertTrue(self.run_cli("--record", hint, "http")[1:])
         for hint, text in (("military", "Межвоенную прессу и послевоенные списки"),
                            ("cemetery", "Могилёвская губерния, Могилев и Могилів-Подільський"),
                            ("census", "Наводки на переписку и дела переписок; не переписывайте, списки переписаны"),
-                           ("parish", "Формы приходилось искать отдельно, приходя в архив; приходо-расходные и"
-                                      " приходно-расходные книги")):
+                           ("census", "Переписочный журнал"), ("census", "Переписувати та переписати"),
+                           ("census", "У переписці"), ("parish", "Формы приходилось искать, приходя в архив"),
+                           ("parish", "Приходо-расходные книги"), ("parish", "Приходно-расходные книги"),
+                           ("parish", "Приходорасходные книги"), ("parish", "Приходо–расходные книги"),
+                           ("parish", "Фонд Приходько"), ("parish", "Приходить и приходит")):
             with self.subTest(false_match=text):
                 self.assertFalse(hinted(hint, text))
         # The topic vocabulary of --suggest reads the parish the same way.
         self.assertNotIn("приход", finder.concepts("формы приходилось искать, приходо-расходные книги"))
-        self.assertIn("приход", finder.concepts("метрики приходов и приходские списки"))
+        for text in ("метрики приходов", "приходские списки", "приходи Полтавської єпархії"):
+            with self.subTest(topic=text):
+                self.assertIn("приход", finder.concepts(text))
 
     def test_region_cells_scope_shared_routes_only(self):
         routes = ("## Central Asia: x\n| q | `A` | see also Latvia |\n"
