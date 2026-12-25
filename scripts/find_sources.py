@@ -23,14 +23,16 @@ REGIONS = {
     "caucasus": "South Caucasus",
     "central-asia": "Central Asia",
 }
-# «приходилось», «приходят» and «приходо-расходные книги» are not the parish.
-PARISH = r"приход(?![ия]|н?о-?расх)"
+# Not the parish: «приходилось», «приходят», «приходо-расходные книги», «Приходько».
+# Ukrainian «приходи» (parishes) stays, so «и» counts only before another letter; so does «бесприходный».
+PARISH = r"приход(?!и\w|[яь]|н?о[-‑–—]?расх)"
 # Regular expressions: «военн» must not match inside «межвоенный», nor «могил» in «Могилёв».
 HINTS = {
     "parish": ("parish", "church book", "метрик", "метрич", PARISH, "параф", "исповед"),
     "revision": ("revision", "ревиз", "ревіз"),
-    # Not «переписка», «переписок», «переписывать» or «переписан».
-    "census": ("census", r"перепис(?!о?к|а|ыва|ува)"),
+    # Not «переписка», «переписок», «переписочный», «переписывать», «переписан». Ukrainian «переписами» and
+    # «переписувач» (the enumerator) stay.
+    "census": ("census", r"перепис(?!о[кч]|[кц]|а[нвлт]|ыва|ува(?!ч))"),
     "civil": ("civil registration", "civil record", "загс", "рацс", "гражданского состояния"),
     "periodicals": ("периодик", "газет", "вестник", "periodical", "newspaper", "епархиальн"),
     "cemetery": ("кладбищ", "захоронен", "некропол", r"могил(?![еёі]в)", "cemetery", "burial", "grave"),
