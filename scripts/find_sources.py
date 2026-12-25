@@ -23,11 +23,14 @@ REGIONS = {
     "caucasus": "South Caucasus",
     "central-asia": "Central Asia",
 }
+# «приходилось», «приходят» and «приходо-расходные книги» are not the parish.
+PARISH = r"приход(?![ия]|н?о-?расх)"
 # Regular expressions: «военн» must not match inside «межвоенный», nor «могил» in «Могилёв».
 HINTS = {
-    "parish": ("parish", "church book", "метрик", "метрич", "приход", "параф", "исповед"),
+    "parish": ("parish", "church book", "метрик", "метрич", PARISH, "параф", "исповед"),
     "revision": ("revision", "ревиз", "ревіз"),
-    "census": ("census", "перепис"),
+    # Not «переписка», «переписок», «переписывать» or «переписан».
+    "census": ("census", r"перепис(?!о?к|а|ыва|ува)"),
     "civil": ("civil registration", "civil record", "загс", "рацс", "гражданского состояния"),
     "periodicals": ("периодик", "газет", "вестник", "periodical", "newspaper", "епархиальн"),
     "cemetery": ("кладбищ", "захоронен", "некропол", r"могил(?![еёі]в)", "cemetery", "burial", "grave"),
@@ -206,6 +209,7 @@ def concepts(text):
     # and Бабайковке / Бабайковка without changing the displayed spelling.
     text = re.sub(r"(?<=\w)(ск|ськ)(?:ий|ій|ого|ому|ом|им|ая|ой|ую|а|ої)\b", r"\1", text)
     text = re.sub(r"(?<=\w)(овк|івк)(?:а|и|е|у|ой|ою)\b", r"\1", text)
+    text = re.sub(rf"\b(?!{PARISH})приход\w*", " ", text)
     words = set(re.findall(r"[^\W\d_]{3,}", text))
     topics = {next((group[0] for group in VOCABULARY if word.startswith(group)), word) for word in words}
     return topics | {"fond:" + number for number in fonds}

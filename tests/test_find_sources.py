@@ -89,14 +89,21 @@ class FindSourcesTest(unittest.TestCase):
 
         for hint, text in (("periodicals", "Губернские газеты"), ("cemetery", "Братские могилы"),
                            ("military", "Военно-исторический архив"), ("repression", "Списки депортации"),
-                           ("probate", "Наследственные дела")):
+                           ("probate", "Наследственные дела"), ("census", "Переписные листы и итоги переписей"),
+                           ("census", "Матеріали перепису 1897 р."), ("parish", "Приходские книги и списки приходов")):
             with self.subTest(hint=hint):
                 self.assertTrue(hinted(hint, text))
                 self.assertTrue(self.run_cli("--record", hint, "http")[1:])
         for hint, text in (("military", "Межвоенную прессу и послевоенные списки"),
-                           ("cemetery", "Могилёвская губерния, Могилев и Могилів-Подільський")):
+                           ("cemetery", "Могилёвская губерния, Могилев и Могилів-Подільський"),
+                           ("census", "Наводки на переписку и дела переписок; не переписывайте, списки переписаны"),
+                           ("parish", "Формы приходилось искать отдельно, приходя в архив; приходо-расходные и"
+                                      " приходно-расходные книги")):
             with self.subTest(false_match=text):
                 self.assertFalse(hinted(hint, text))
+        # The topic vocabulary of --suggest reads the parish the same way.
+        self.assertNotIn("приход", finder.concepts("формы приходилось искать, приходо-расходные книги"))
+        self.assertIn("приход", finder.concepts("метрики приходов и приходские списки"))
 
     def test_region_cells_scope_shared_routes_only(self):
         routes = ("## Central Asia: x\n| q | `A` | see also Latvia |\n"
