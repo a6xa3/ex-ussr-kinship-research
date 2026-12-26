@@ -319,6 +319,21 @@ class FindSourcesTest(unittest.TestCase):
         self.assertTrue(all("tashkent" in row.raw or "Ташкент" in row.raw for row in hits[:2]),
                         [row.label for row in hits[:2]])
 
+    def test_words_that_name_nothing_do_not_pick_the_row(self):
+        def leads(query, labels=frozenset()):
+            return [row.label for row in finder.suggestions(self.rows, [query], None, None, set(labels))]
+
+        # «уезд» is no place: with or without it the query is the same query.
+        for form in "уезд уезда уезду уезды уездов уездам уездом уездные уездным уездных uyezd uezd".split():
+            self.assertEqual(leads(f"Бобруйск {form} метрические книги"), leads("Бобруйск метрические книги"), form)
+        for region, query in (("belarus", "Бобруйский уезд ревизские сказки"), ("moldova", "Оргеевский уезд ревизские сказки")):
+            labels = finder.regional_labels(self.routes, region)
+            self.assertIn(leads(query, labels)[0], labels, query)
+        # «повіт» is kept: only Ukrainian rows have the word, so it points to them.
+        self.assertNotEqual(leads("Ніжинський повіт метричні книги"), leads("Ніжинський метричні книги"))
+        # «PAN» in a label is an academy. As a Polish form of address it says nothing.
+        self.assertEqual(leads("pan Kowalski Wilno"), leads("Kowalski Wilno"))
+
     def test_ukrainian_routes_by_question_without_provider_names(self):
         labels = finder.regional_labels(self.routes, "ukraine")
         cases = [
