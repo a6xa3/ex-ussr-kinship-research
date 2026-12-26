@@ -73,10 +73,10 @@ If an inventory search returns only adjacent years, try the parish name and targ
 | Riga interwar internal passport index | `LVVA: указатель паспортов Рижской префектуры 1918–1940` |
 | Digitized municipal cemeteries in Latvia | `cemety.lv: кладбища Латвии, в т. ч. муниципальные кладбища Риги` |
 | Digitized Lithuanian parish registers | `ePaveldas (Литва)` |
-| Lithuanian state archives digital reading room and inventories | `EAIS: электронная архивная информационная система государственных архивов Литвы` |
+| Lithuanian state archives digital reading room and inventories | `EAIS: электронная архивная информационная система государственных архивов Литвы (LVIA, LCVA, LYA, KRVA, KAA)` |
 | Lithuanian integrated library and digitized periodicals portal | `iBiblioteka (LIBIS): сводный портал библиотек и цифровых изданий Литвы` |
 | Lithuanian municipal and Vilnius cemetery registries | `Cemety.lt и муниципальный реестр кладбищ Вильнюса` |
-| Estonian National Archives digitized records and AIS catalogue | `Saaga и AIS, Rahvusarhiiv (Эстония)` |
+| Estonian National Archives digitized records and AIS catalogue | `Saaga и AIS, Rahvusarhiiv (Эстония; EAA, ERA, ERAF, EFA)` |
 | Digitized Estonian newspapers and periodicals | `DEA / DIGAR Eesti artiklid: оцифрованная периодика Эстонии` |
 | Estonian surname assignment and 1920s–1940s Estonianization | `Rahvusarhiiv: база фамилий Onomastika (Эстония)` |
 | Estonian nationwide cemetery portal | `Eesti Kalmistuveeb / Haudi: кладбища Эстонии` |
@@ -85,7 +85,7 @@ If an inventory search returns only adjacent years, try the parish name and targ
 
 | Question or route | Exact catalogue label |
 | --- | --- |
-| Official National Agency for Archives of Moldova | `Национальное агентство архивов Молдовы (ANA)` |
+| Official National Agency for Archives of Moldova | `Национальное агентство архивов Молдовы (ANA, НАРМ, ANRM, АОПОРМ, AOSPRM)` |
 | Archival parish-book inquiries and services | `ANA: справки по приходским книгам Молдовы` |
 | Church books and revision lists on FamilySearch | `FamilySearch: Moldova, Church Books, 1811–1936; Moldova, Poll Tax Census (Revision Lists) and Census Lists, 1796–1917` |
 | Digitized Bessarabian and Romanian-era periodicals | `Arcanum Newspapers: бессарабская и молдавская пресса` |
@@ -95,26 +95,26 @@ If an inventory search returns only adjacent years, try the parish name and targ
 
 | Question or route | Exact catalogue label |
 | --- | --- |
-| National Archives of Georgia and parish-book finder | `Национальный архив Грузии` |
+| National Archives of Georgia and parish-book finder | `Национальный архив Грузии (НАГ, ЦИАГ, ЦГИАГ, ЦАНИГ)` |
 | Digitized Georgian and Russian press and Biographical Dictionary | `Цифровая библиотека «Ивериели» и Биографический словарь НПБ Грузии` |
-| National Archives of Armenia | `Национальный архив Армении` |
+| National Archives of Armenia | `Национальный архив Армении (НАА, ՀԱԱ, HAA)` |
 | Imperial-era tax lists for Armenia on FamilySearch | `FamilySearch: Armenia, Tax Lists, 1817–1917` |
 | Digitized Armenian and Caucasus periodicals | `Цифровая периодика и книжные коллекции Национальной библиотеки Армении (tert.nla.am)` |
-| National Archive Department of Azerbaijan | `Национальное архивное управление Азербайджана` |
+| National Archive Department of Azerbaijan | `Национальное архивное управление Азербайджана (ГИААР, ГААР, ARDTA, ARDA)` |
 | Pre-revolutionary regional yearbooks and directories | `«Кавказский календарь» (Тифлис)` |
 
 ## Central Asia: Kazakhstan, Uzbekistan, Kyrgyzstan, Tajikistan and Turkmenistan
 
 | Question or route | Exact catalogue label |
 | --- | --- |
-| Central State Archive of Kazakhstan | `Центральный государственный архив Республики Казахстан` |
+| Central State Archive of Kazakhstan | `Центральный государственный архив Республики Казахстан (ЦГА РК)` |
 | Kazakhstan National Electronic Library | `Казахстанская национальная электронная библиотека (КазНЭБ / KazNEB)` |
 | Rehabilitation portal for repression victims in Kazakhstan | `Портал Государственной комиссии по полной реабилитации жертв политических репрессий (Казахстан)` |
-| Uzarkhiv state archive portal of Uzbekistan | `Агентство «Узархив» Республики Узбекистан` |
+| Uzarkhiv state archive portal of Uzbekistan | `Агентство «Узархив» Республики Узбекистан (НАУз, ЎзМА, ЦГА РУз, ЦГА УзССР)` |
 | WWII evacuees database in Uzbekistan | `«Узархив»: база эвакуированных` |
-| State archives of Kyrgyzstan | `Архивная служба Кыргызской Республики: государственные архивы` |
+| State archives of Kyrgyzstan | `Архивная служба Кыргызской Республики: государственные архивы (ЦГА КР)` |
 | Main Archival Administration of Tajikistan | `Главное архивное управление при Правительстве Республики Таджикистан` |
-| Main Archival Department of Turkmenistan | `Главное архивное управление при Кабинете Министров Туркменистана` |
+| Main Archival Department of Turkmenistan | `Главное архивное управление при Кабинете Министров Туркменистана (ЦГАТ)` |
 
 ## Cross-regional routes
 
