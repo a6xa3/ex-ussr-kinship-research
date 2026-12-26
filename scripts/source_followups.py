@@ -97,7 +97,8 @@ def annotate(scope, kind, key, rows, valid_ids, label=""):
 
 
 def archive_matches(catalogue, reference):
-    match = re.match(r"([^\W\d_]{3,12})\b", reference)
+    # Estonia's own rule puts «RA, » before the code: «RA, EAA.5100.1.378».
+    match = re.match(r"(?:RA,\s*)?([^\W\d_]{3,12})\b", reference)
     if not match:
         return []
     code = match[1].upper()

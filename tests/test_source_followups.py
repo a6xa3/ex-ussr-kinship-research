@@ -188,18 +188,19 @@ class Followups(unittest.TestCase):
                           "ЦГА Метрические книги", "ЦГА Коллекция карт 5", "цга рк ф. 44", "ЦГА Республики Мордовия",
                           "ЦГА ф. 5 (Алматы)", "ЦГА ф. 44, РК", "ЦГА ф. 5 РК"):
             self.assertEqual(labels(reference), shared, reference)
-        for reference in ("ЦГА РК ф. 44", "ЦГА РУз ф. 1", "ЦГА КР", "ЦГА АР ф. 1", "ЦГА МО", "ЦГА КазССР, ф. 5",
-                          "ЦГА Казахстана", "ЦГА Казахской ССР ф. 5", "ЦГА Республики Казахстан ф. 44",
-                          "ЦГА Республики Узбекистан", "ЦГА Республики Казахстан (ЦГА РК) ф. 44", "ЦГА, Алматы, ф. 44",
-                          "ЦГА (Алматы) ф. 44", "ЦГА РФ ф. 1", "ЦГИА Грузии ф. 489", "ЦГИА (Тбилиси) ф. 489",
-                          "ЦГИА Украины, ф. 127"):
+        for reference in ("ЦГА АР ф. 1", "ЦГА МО", "ЦГА РФ ф. 1", "ЦГИА Украины, ф. 127"):
             self.assertEqual(labels(reference), [], reference)
         for place, references in (
                 ("Москвы", ("ЦГА Москвы, ф. 203", "ЦГА Москва ф. 203", "ЦГА г. Москвы", "ЦГА города Москвы ф. 203",
                             "ЦГА Москвы, ЦХД до 1917 г., ф. 203", "ЦГА Москвы, Россия, ф. 203")),
                 ("Мордовия", ("ЦГА РМ ф. 5",)),
+                ("Казахстан", ("ЦГА РК ф. 44", "ЦГА Казахстана", "ЦГА Республики Казахстан ф. 44",
+                               "ЦГА Республики Казахстан (ЦГА РК) ф. 44", "ЦГА РК (бывш. ЦГА КазССР). Ф. 44")),
+                ("Узбекистан", ("ЦГА РУз ф. 1", "ЦГА Республики Узбекистан")),
+                ("Кыргызской", ("ЦГА КР",)),
                 ("Петербурга", ("ЦГА СПб ф. 1", "ЦГА ИПД СПб. Ф. 24. Оп. 2", "ЦГИА СПб. Ф. 19. Оп. 125",
-                                "ЦГИА Санкт-Петербурга ф. 19", "ЦГИА Метрические книги", "цгиа ф. 19"))):
+                                "ЦГИА Санкт-Петербурга ф. 19", "ЦГИА Метрические книги", "цгиа ф. 19",
+                                "ЦГИА СПб (бывш. ЛГИА), ф. 19"))):
             for reference in references:
                 found = labels(reference)
                 self.assertTrue(len(found) == 1 and place in found[0], (reference, found))
@@ -210,7 +211,44 @@ class Followups(unittest.TestCase):
                                               archival_reference="ЦГА РК ф. 44")])
         routes = self.invoke("--region", "central-asia", "--record", "census",
                              "--artifact", "A-1", "--event", "household")["routes"]
-        self.assertNotIn("archive", [r["reason"] for r in routes])
+        self.assertEqual(routes[0]["url"], "https://cga.kz/")
+        self.assertEqual([r["url"] for r in routes if r["reason"] == "archive"], ["https://cga.kz/"])
+
+    def test_central_archives_of_the_other_regions_answer_to_their_call_numbers(self):
+        catalogue = list(sf.find_sources.catalogue((sf.find_sources.REFERENCES / "seed-sources.md")
+                                                    .read_text(encoding="utf-8")))
+
+        def urls(reference):
+            return [row.url for row in sf.archive_matches(catalogue, reference)]
+
+        for url, references in (
+                ("https://arhiva.gov.md", ("НАРМ. Ф. 211. Оп. 2. Д. 91", "НАРМ ф. 134", "ANRM, F. 211, inv. 6, d. 36",
+                                           "АОПОРМ. Ф. 51. Оп. 73", "AOSPRM. F. 51. In. 29")),
+                ("https://eais.archyvai.lt/repo-ext", (
+                    "LVIA, f. 768, ap. 1, b. 56", "LVIA 391-6-110", "LVIA F. 391, ap. 1, d. 607",
+                    "LCVA, f. R-858, ap. 2", "LYA. Ф. К-1. Оп. 10", "KRVA, f. I-76, ap. 1", "KAA, f. 50, ap. 2, b. 199")),
+                ("https://www.ra.ee/dgs/explorer.php", (
+                    "EAA.5100.1.378", "RA, EAA.5100.1.378", "RA,EAA.5100.1.378", "EAA, f. 661, n. 1, s. 704",
+                    "ERA.R-2338.3.4", "ERAF, f. 4, n. 1, s. 160", "RA, EFA.203.1718")),
+                ("https://archive.gov.ge/", ("НАГ. Ф. 3. Оп. 2. Д. 120", "ЦИАГ. Ф. 13. Оп. 11", "ЦГИАГ. Ф. 4. Оп. 8",
+                                             "ЦАНИГ. Ф. 612. Оп. 1")),
+                ("https://armarchive.am/", ("НАА. Ф. 113. Оп. 3. Д. 105", "ՀԱԱ, ֆ. 200, ց. 1", "HAA, ф. 131")),
+                ("https://milliarxiv.gov.az/az", ("ГИААР. Ф. 524. Оп. 1", "ГААР, ф. 970, оп. 1", "ARDTA, fond 24, siy.1",
+                                                  "ARDA, f. 894, siy. 2")),
+                ("https://cga.kz/", ("ЦГА РК. Ф. 44. Оп. 1. Д. 3171",)),
+                ("https://archive.kg/", ("ЦГА КР. Ф. 688. Оп. 1. Д. 15", "ЦГА ОПД КР. Ф. 56. Оп. 5",
+                                         "ЦГА КФФД КР, № 2761", "ЦГА Кыргызской Республики ф. 21")),
+                ("https://www.archive.gov.tm/ru", ("ЦГАТ. Ф. 1. Оп. 2. Д. 7366",)),
+                ("https://gov.uz/ru/archive", ("ЦГА РУз. Ф. Р-2822. Оп. 1", "ЦГА УзССР. Ф. Р-344. Оп. 4",
+                                               "НАУз фонд Р-2284", "ЎзМА. И-125-жамғарма"))):
+            for reference in references:
+                self.assertEqual(urls(reference), [url], reference)
+        # Letters that several archives used stay unlinked: «ЦГА РТ» was Tatarstan and Tuva as well as
+        # Tajikistan, «ЛГИА» was Vilnius, Riga and Leningrad. «ГИА» alone names no archive.
+        # Only «RA, » is skipped before a code.
+        for reference in ("ЦГА РТ. Ф. 1691. Оп. 1", "ЦГА ИПД РТ. Ф. 15. Оп. 6", "ЛГИА. Ф. 605. Оп. 13",
+                          "ГИА Чувашской Республики. Ф. 15", "RA ф. 5", "RAEAA.1.2", "LV, EAA.1.2"):
+            self.assertEqual(urls(reference), [], reference)
 
     def test_continued_urls_keep_physical_lines_and_logical_owner(self):
         path = self.case / "split.ged"

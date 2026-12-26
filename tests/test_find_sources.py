@@ -310,6 +310,10 @@ class FindSourcesTest(unittest.TestCase):
         for query in ("Эстонская ССР", "Эстонская АССР", "Estonian SSR"):
             self.assertEqual(finder.suggestions(rows, [query], None, None, set()), rows[3:], query)
         self.assertEqual(finder.suggestions(rows, ["СССР"], None, None, set()), rows[2:3])
+        # «ERA» in the Estonian label is a code. As an English word it says nothing.
+        for query in ("Soviet era", "Stalin era Georgia"):
+            self.assertFalse([row.label for row in finder.suggestions(self.rows, [query], None, None, set())
+                              if "Rahvusarhiiv" in row.label], query)
         # A church-book query for a place without such rows still leads with the place.
         hits = finder.suggestions(self.rows, ["церковные книги Ташкент"], None, None, set())
         self.assertTrue(all("tashkent" in row.raw or "Ташкент" in row.raw for row in hits[:2]),

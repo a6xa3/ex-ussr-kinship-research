@@ -235,7 +235,8 @@ STEMS += (("депорт", "deport"),)
 VOCABULARY = STEMS + PLACES
 IGNORE = set("для или как где ищу найти искать про год года книги книг кнігі предка архив архивов "
              "область области області губернии губерния без под году какой the for and records during name unknown".split())
-IGNORE |= {"сср", "асср", "ssr"}
+# «era» is an English word in a query and the Estonian code ERA in a label.
+IGNORE |= {"сср", "асср", "ssr", "era"}
 
 
 def concepts(text):
