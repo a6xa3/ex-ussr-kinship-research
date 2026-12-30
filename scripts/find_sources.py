@@ -226,12 +226,24 @@ REGIONAL_PLACES = {
     "самарканд samarkand": "узбек таджик",
     "ферган fergan": "узбек кыргыз таджик",
     "закасп transcasp": "туркмен казахстан",
+    # Places of the rows about Chernihiv, Stavropol, the Kuban, Bryansk and Sverdlovsk. For the first form
+    # of four groups concepts() reads the city or region itself: Черниговка and Кубанка are villages,
+    # Свердлов and Kubanychbek are names, «Свердловский РВК» stood in Moscow, and another Stavropol stood
+    # on the Volga. The other forms are prefixes, as everywhere in this vocabulary.
+    "черниговгород черниговск черниговщин чернігівськ чернігівщин": "",
+    "ставропольгород": "",
+    "кубанькрай кубанск краснодар krasnodar екатеринодар yekaterinodar ekaterinodar": "",
+    "брянск bryansk": "",
+    "свердловскгород екатеринбург yekaterinburg ekaterinburg": "",
 }
 PLACES += tuple(tuple(group.split()) for group in REGIONAL_PLACES)
 PLACE_KEYS |= {group.split()[0] for group in REGIONAL_PLACES} | {"баку"}
 COUNTRY_HINTS.update({group.split()[0]: countries for group, countries in REGIONAL_PLACES.items() if countries})
 COUNTRY_HINTS["баку"] = "азербайджан"
 STEMS += (("депорт", "deport"),)
+# "confession lists" are «исповедные ведомости». No wider pairs: in this catalogue «владелец» is the owner
+# of a site, «истори…» stands in sixty rows of every kind, and «полк» takes the surname Полковников.
+STEMS += (("сповідальн", "confession"),)
 VOCABULARY = STEMS + PLACES
 IGNORE = set("для или как где ищу найти искать про год года книги книг кнігі предка архив архивов "
              "область области області губернии губерния без под году какой the for and records during name unknown".split())
@@ -239,6 +251,10 @@ IGNORE = set("для или как где ищу найти искать про 
 IGNORE |= {"сср", "асср", "ssr", "era", "pan"}
 # «уезд» names no place, yet few rows have the word, so it would choose the row. «повіт» stays: only Ukrainian rows have it.
 IGNORE |= set("уезд уезда уезду уезды уездов уездам уездом уездные уездным уездных uyezd uezd".split())
+# Notes of the newer rows are in English, and a word that few rows have chooses the row: «Riga marriage
+# records» led with the Krasnodar archive. English words that say little of a record are left out of a query.
+# "village" and "returns" stay: they are parts of «village soviet» and «revision returns».
+IGNORE |= {"town", "district", "districts", "history", "histories", "historical", "marriage", "marriages"}
 
 
 def concepts(text):
@@ -257,6 +273,17 @@ def concepts(text):
     text = re.sub(r"\b(?:bak[uı]|бакин(?:ск|ц)\w*)\b", "баку", text)
     text = re.sub(r"\b(?:алма[-‐‑–— ]ат(?:[аыеу]|ой|ою|инск\w*)|alma[-‐‑–— ]ata)\b", "алматы", text)
     text = re.sub(r"\b(сыр|syr)[-‐‑–—](?=дар|dar)", r"\1", text)
+    text = re.sub(r"\b(?:чернигов(?:[аеу]|ом)?|черніг(?:ів|ов[аіу]|овом)|chernihiv|chernigov)\b", "черниговгород", text)
+    text = re.sub(r"\b(?:кубан(?:ь|и|ью)|kuban)\b", "кубанькрай", text)
+    # Not the Stavropol of Samara governorate, now Tolyatti. Not «Свердловском»: that is also «в Свердловском районе».
+    text = re.sub(r"\b(?:ставропол(?:ь[ея]?|[яею]|ем)(?![\s(‐‑–—-]*(?:на[\s‐‑–—-]*волге|самар|симбирск|волжск))"
+                  r"|stavropol(?![\s(-]*(?:on[\s-]*volga|na[\s-]*volge|samara)))\b", "ставропольгород", text)
+    text = re.sub(r"\b(?:свердловск[аеу]?|sverdlovsk)\b", "свердловскгород", text)
+    # A region by its adjective, and the newspaper's title in any case: the mark is added and the words stay,
+    # so what met them before still does.
+    text = re.sub(r"\bставропольск\w+\s+(?:кра[йяюе]|краем|губерни\w+)", r"\g<0> ставропольгород", text)
+    text = re.sub(r"\bсвердловск\w+\s+обл\w*", r"\g<0> свердловскгород", text)
+    text = re.sub(r"\b(?:санкт[-‐‑–— ]?)?петербургск\w+\s+ведомост\w+", r"\g<0> спбведомости", text)
     text = re.sub(r"\bпамятн\w* книж(?:к\w*|ек)\b", "памятныекнижки", text)
     # Distinguish the governorate from the town of Подольск near Moscow.
     text = re.sub(r"\bподольск\w*\s+губерни\w*", "подолия", text)
