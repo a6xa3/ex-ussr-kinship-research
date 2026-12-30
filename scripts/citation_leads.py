@@ -36,7 +36,7 @@ def extract(item, events, pointers):
     flat = re.sub(r"\s*/\s*", "/", flat)
     # A Latin «f.» is a fond only after an archive code; elsewhere it is a folio: «f. 12v».
     fonds = [m for m in archive_routes.NUMBER.finditer(flat)
-             if not m[0].casefold().startswith("f.") or ARCHIVE.search(flat[:m.start()])]
+             if not m[0].casefold().startswith("f.") or ARCHIVE.search(flat, max(0, m.start() - 64), m.start())]
     fond = fonds[0] if fonds else None
     triple = TRIPLE.search(flat)
     if triple and re.fullmatch(r"(?:\d{1,2}/\d{1,2}/(?:\d{2}|\d{4})|\d{4}/\d{1,2}/\d{1,2})", triple[0]):

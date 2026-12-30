@@ -317,7 +317,10 @@ class Followups(unittest.TestCase):
                 ("Кыргызской", ("ЦГА КР",)),
                 ("Петербурга", ("ЦГА СПб ф. 1", "ЦГА ИПД СПб. Ф. 24. Оп. 2", "ЦГИА СПб. Ф. 19. Оп. 125",
                                 "ЦГИА Санкт-Петербурга ф. 19", "ЦГИА Метрические книги", "цгиа ф. 19",
-                                "ЦГИА СПб (бывш. ЛГИА), ф. 19"))):
+                                "ЦГИА СПб (бывш. ЛГИА), ф. 19",
+                                # «СПб» stands at the end of what is read after the code: the word is not cut.
+                                "ЦГИА документы о переселенцах и их семьях а также о прибывших позднее жителях "
+                                "соседних волостей и сёл нашего края и округ СПб, ф. 44"))):
             for reference in references:
                 found = labels(reference)
                 self.assertTrue(len(found) == 1 and place in found[0], (reference, found))
@@ -376,11 +379,23 @@ class Followups(unittest.TestCase):
         for text in ("Soviet ERA newspapers of Estonia", "Riga, LVA parish registers 1880",
                      "НАГ ПЕТР ИВАНОВИЧ ревизская сказка Полтава"):
             self.assertEqual(sf.find_sources.archive_matches(catalogue, text, bare=False), [], text)
+        for text in ("LVVA (Riga), f. 235", "LVIA 391-6-110 ревизские сказки"):
+            self.assertTrue(sf.find_sources.archive_matches(catalogue, text, bare=False), text)
+        estonia = "https://www.ra.ee/dgs/explorer.php"
+        self.assertNotEqual(sf.find_sources.suggestions(catalogue, ["Soviet ERA newspapers of Estonia"], None, None,
+                                                        set())[0].url, estonia)
+        self.write("artifact-register", [dict(artifact_id="A-1", person_ids="P-1", archival_reference="")])
+        routes = self.invoke("--region", "baltic", "--place", "Tallinn", "--topic", "Soviet ERA newspapers")["routes"]
+        self.assertEqual([r["url"] for r in routes if r["reason"] == "archive"], [])
         # A place in brackets or «України» between the code and the fond does not hide the fond.
         for reference, label in (("ДАЖО (Житомир), ф. 1", "ДАЖО (Житомир), ф. 1"),
-                                 ("ЦДАВО України, ф. 582", "ЦДАВО, ф. 582")):
+                                 ("ЦДАВО України, ф. 582", "ЦДАВО, ф. 582"),
+                                 ("ЦДАВО України (м. Київ), ф. 582", "ЦДАВО, ф. 582")):
             found = [row.label for row in sf.archive_matches(catalogue, reference)]
             self.assertTrue(len(found) == 1 and found[0].startswith(label), (reference, found))
+        # A bracket that holds the fond is not a place: the number of leaves after it is not the fond.
+        leaves = [row.label for row in sf.archive_matches(catalogue, "ЦДІАК (ф. 127, оп. 1012), 224 арк.")]
+        self.assertTrue(leaves and not [label for label in leaves if "ф. 224" in label], leaves)
         # A label with a Latin «f.» is the row of that fond alone.
         passports = next(row.url for row in catalogue if row.label.startswith("LVIA: Vilnius passport records"))
         self.assertEqual(urls("LVIA, f. 641, ap. 2, b. 15"), [passports, "https://eais.archyvai.lt/repo-ext"])
