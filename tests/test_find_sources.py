@@ -334,6 +334,81 @@ class FindSourcesTest(unittest.TestCase):
         # «PAN» in a label is an academy. As a Polish form of address it says nothing.
         self.assertEqual(leads("pan Kowalski Wilno"), leads("Kowalski Wilno"))
 
+    def test_places_of_the_newer_rows(self):
+        rows = list(finder.catalogue("| A | Державний архів Чернігівської області | url | |\n"
+                                     "| A | Архив | url | Chernihiv church books |\n"
+                                     "| A | Государственный архив Ставропольского края | url | Kuban Cossack Host |\n"
+                                     "| A | Государственный архив Краснодарского края | url | Екатеринодар |\n"
+                                     "| A | Государственный архив Брянской области | url | |\n"
+                                     "| A | Государственный архив Свердловской области | url | |\n"
+                                     "| B | Указатели к «Санктпетербургским ведомостям» | url | |\n"
+                                     "| A | Сканы «Санктпетербургских ведомостей» | url | |\n"
+                                     "| A | Архивы Самарской области | url | Ставрополь-на-Волге, Ставропольский уезд |\n"
+                                     "| A | Архивы Москвы | url | Свердловский район, Кубанка |\n"
+                                     "| A | Вятские епархиальные ведомости | url | |\n"))
+
+        def found(query):
+            return [rows.index(row) for row in finder.suggestions(rows, [query], None, None, set())]
+
+        for queries, expected in ((("Чернигов", "в Чернигове", "Чернігів", "у Чернігові", "Chernihiv", "Chernigov", "Черниговская губерния",
+                                    "Черниговщина", "Чернігівщина"), {0, 1}),
+                                  (("Ставрополь", "в Ставрополе", "Ставрополье", "Stavropol"), {2}),
+                                  (("Кубань", "на Кубани", "Кубанская область", "Kuban", "Краснодар", "Krasnodar", "Екатеринодар",
+                                    "Yekaterinodar", "Ekaterinodar"), {2, 3}),
+                                  (("Брянск", "Bryansk"), {4}),
+                                  (("Екатеринбург", "Свердловск", "в Свердловске", "Yekaterinburg", "Ekaterinburg", "Sverdlovsk"), {5}),
+                                  # The other Stavropol, a district of another city and a village keep their own rows.
+                                  (("Ставрополь-на-Волге", "Ставрополь на Волге", "Ставрополь Самарской губернии"), {8}),
+                                  (("Кубанка",), {9})):
+            for query in queries:
+                self.assertEqual(set(found(query)), expected, query)
+        # A region by its adjective leads with its own row and loses nothing the adjective met before.
+        for query, first, others in (("Ставропольский край", 2, {8}), ("Ставропольская губерния", 2, {8}), ("Ставропольского", None, {2, 8}),
+                                     ("Свердловская обл.", 5, {9}), ("Свердловской области", 5, {9}), ("Свердловской", None, {5, 9}),
+                                     ("в Свердловском районе", None, {5, 9})):
+            hits = found(query)
+            self.assertEqual(set(hits), others | ({first} if first is not None else set()), query)
+            if first is not None:
+                self.assertEqual(hits[0], first, query)
+        # The newspaper by its title in any case, with or without «Санкт»; no other «ведомости».
+        for query in ("Санктпетербургские ведомости", "Санкт-Петербургских ведомостей", "С.-Петербургские ведомости", "Петербургские ведомости"):
+            self.assertLessEqual({6, 7}, set(found(query)), query)
+            self.assertTrue(all("Санктпетербургск" in row.label
+                                for row in finder.suggestions(self.rows, [query], None, None, set())[:2]), query)
+        self.assertEqual(found("ведомостей"), [7])
+        for other in ("Вятские епархиальные ведомости", "Санкт-Петербургские епархиальные ведомости"):
+            self.assertNotIn("спбведомости", finder.concepts(other), other)
+        for region in ("Ставропольский край", "Ставропольского края", "Ставропольским краем", "Ставропольская губерния",
+                       "Свердловская обл.", "Свердловской области"):
+            self.assertTrue(finder.concepts(region) & finder.PLACE_KEYS, region)
+        self.assertNotIn("ставропольгород", finder.concepts("Ставропольская Краснодарская епархия"))
+        for place in ("Чернигов", "Ставрополь", "Кубань", "Брянск", "Свердловск"):
+            self.assertTrue(finder.concepts(place) & finder.PLACE_KEYS, place)
+        # A village, a name or an office that begins like one of these places is not the place.
+        for word in ("Черниговка", "Чернігівка", "Chernihivka", "Кубанка", "Кубанцев", "Кубанин", "Kubanka", "Kubanov", "Kubanychbek",
+                     "Свердлова", "Свердловка", "Свердловский РВК", "в Свердловском районе", "Sverdlovsky", "Ставропольцев", "Stavropolsky",
+                     "Ставрополь-на-Волге", "Ставрополь (на Волге)", "Ставрополь Самарской губернии", "Ставропольский уезд",
+                     "Ставрополь Симбирской губернии", "Ставрополь Волжский", "Stavropol-on-Volga", "Stavropol-na-Volge",
+                     "Stavropol Samara"):
+            self.assertFalse(finder.concepts(word) & finder.PLACE_KEYS, word)
+
+    def test_english_words_of_the_newer_notes(self):
+        for word in ("confession", "confessional", "исповедные"):
+            self.assertEqual(finder.concepts(word), {"сповідальн"}, word)
+        # No wider pairs: a surname is not the word it begins like, and a common word is not a record.
+        for word in ("Полковников", "Казаченко", "Дворянкин", "владелец", "исторический", "nazwisk", "Polishchuk"):
+            self.assertTrue(finder.concepts(word).isdisjoint(group[0] for group in finder.VOCABULARY), word)
+
+        def leads(query):
+            return finder.suggestions(self.rows, [query], None, None, set())
+
+        # Words that say little of a record leave the query as it is without them.
+        for word in ("town", "district", "districts", "history", "histories", "historical", "marriage", "marriages"):
+            self.assertEqual(leads(f"Minsk {word} census"), leads("Minsk census"), word)
+        # These two are parts of a record's name and stay.
+        for word in ("village", "returns"):
+            self.assertNotIn(word, finder.IGNORE)
+
     def test_ukrainian_routes_by_question_without_provider_names(self):
         labels = finder.regional_labels(self.routes, "ukraine")
         cases = [
