@@ -237,15 +237,43 @@ REGIONAL_PLACES = {
     "кубанькрай кубанск краснодар krasnodar екатеринодар yekaterinodar ekaterinodar": "",
     "брянск bryansk": "",
     "свердловскгород екатеринбург yekaterinburg ekaterinburg": "",
+    # A row about the Hungarian army is about another place: it led «Chernihiv military casualty lists».
+    # Inflected forms: Венгерово is a village and Венгеров a surname. MNL is the National Archives of Hungary:
+    # its rows «MNL: …» name no other word of the group.
+    "венгрия венгрии венгрию венгрией венгерск угорщин hungar magyar mnl": "",
 }
 PLACES += tuple(tuple(group.split()) for group in REGIONAL_PLACES)
 PLACE_KEYS |= {group.split()[0] for group in REGIONAL_PLACES} | {"баку"}
 COUNTRY_HINTS.update({group.split()[0]: countries for group, countries in REGIONAL_PLACES.items() if countries})
 COUNTRY_HINTS["баку"] = "азербайджан"
+# The country of the places above that COUNTRY_HINTS does not name. A row whose title names it, or Russia,
+# is not about another place; unlike COUNTRY_HINTS, this adds no country to the question.
+HOME = {**dict.fromkeys("могилев минск гродн".split(), "беларус"), **dict.fromkeys(
+    "харьков полтав волын шаргород киев львів джурин ямпольск винниц одесс подолия днепропетров черниговгород".split(),
+    "украин"), "рига": "латви", **dict.fromkeys(
+    "ленинград томск москв мурман саратов курск тульск воронеж брянск свердловскгород кубанькрай ставропольгород".split(),
+    "росси")}
+# Places whose records lie together: a town and its governorate, the republics of Turkestan, the republics
+# and the northern regions of the Caucasus.
+NEAR = {"брянск": "черниговгород",
+        **dict.fromkeys("шаргород джурин ямпольск винниц".split(), "подолия"),
+        **dict.fromkeys("узбек казахстан кыргыз таджик туркмен".split(), "туркестан"),
+        **dict.fromkeys("грузия армени азербайджан кубанькрай ставропольгород".split(), "кавказ")}
+# A row about either place of a pair is not about another place for a question about the other.
+PAIRS = [*HOME.items(), *NEAR.items(),
+         *((place, country) for place, hint in COUNTRY_HINTS.items() for country in hint.split())]
+# The last five are keys that stand for a country and are not themselves a value of COUNTRY_HINTS or HOME.
+COUNTRIES = (set(" ".join(COUNTRY_HINTS.values()).split()) | set(HOME.values())
+             | {"норвег", "венгрия", "lietuv", "казах", "киргиз"})
 STEMS += (("депорт", "deport"),)
 # "confession lists" are «исповедные ведомости». No wider pairs: in this catalogue «владелец» is the owner
 # of a site, «истори…» stands in sixty rows of every kind, and «полк» takes the surname Полковников.
 STEMS += (("сповідальн", "confession"),)
+# A record type beside a town: «Riga Holocaust» led with the cemeteries of Riga.
+STEMS += (("холокост", "голокост", "holocaust", "шоа", "shoah"),)
+# The record types and topics the vocabulary knows, with the phrases concepts() reads as one word; any
+# other word of a question is a word like any other.
+TOPICS = {group[0] for group in STEMS} | {"пмв", "пропавшие", "описи", "памятныекнижки", "спбведомости"}
 VOCABULARY = STEMS + PLACES
 IGNORE = set("для или как где ищу найти искать про год года книги книг кнігі предка архив архивов "
              "область области області губернии губерния без под году какой the for and records during name unknown".split())
@@ -337,22 +365,47 @@ def suggestions(rows, terms, record, year, labels):
     if not (wanted or direct or area):
         raise ValueError("supply a topic or place of at least three letters, or a labeled fond number")
 
+    asked = wanted & PLACE_KEYS
+    # Beside a place «lists» and «victims» say little of a record: alone they chose the Minsk book and USHMM.
+    if asked:
+        wanted -= {"list", "lists", "victim", "victims"}
+    home = asked | {"росси"} | {side for pair in PAIRS if asked & set(pair) for side in pair}
+    # A country alone is broad geography; with its town or governorate it is part of the place asked for.
+    local = asked if asked - COUNTRIES else set()
+    # The archives of Hungary hold the records of Transcarpathia; beside a town elsewhere in Ukraine a row
+    # about Hungary is about another place.
+    if not local and asked & {"венгрия", "украин"}:
+        home |= {"венгрия", "украин"}
     hits = []
     counts = Counter()
     for row in rows:
-        title = wanted & concepts(row.label)
+        named = concepts(row.label)
+        title = wanted & named
         body = visible_text(row.raw.split("|", 4)[-1])
         matched = title | (wanted & concepts(body))
         if matched:
-            hits.append((row, matched, len(title)))
+            # A row about another place: its title names one and the row says nothing of the place asked for.
+            # «Riga military casualty lists» led with «Книга памяти города Минска». The seat of an archive
+            # in brackets, «РГВИА (Москва)», is not the place of its records.
+            seat = re.fullmatch(r"[А-ЯЁІЇЄ]+ \([^()]+\)", row.label)
+            elsewhere = bool(asked and not seat and named & PLACE_KEYS and not named & home and not matched & asked)
+            # Beside a town, three kinds of rows stand before the others with as many words: about the town,
+            # titled with its country or governorate, or with a record type of the vocabulary, «списки
+            # раненых». A row that has only another word of the question, «полк», comes after them.
+            # Of rows with the same record type, those of the first two kinds come first: «Могилев ревизские
+            # сказки» led with the archive of Bashkortostan.
+            about = bool(local and (matched & local or named & (home - {"росси"})))
+            near = about or bool(local and matched & TOPICS)
+            hits.append((row, matched, len(title), elsewhere, near, about))
             counts.update(matched)
 
     def score(hit):
-        row, matched, title_hits = hit
+        row, matched, title_hits, elsewhere, near, about = hit
         # Give place names a boost without letting a broad country outweigh
         # a much more specific record type (e.g. lists of wounded soldiers).
         rarity = -min(counts[word] if word in PLACE_KEYS else 2 * counts[word] for word in matched)
-        return len(matched), rarity, row.label in labels, title_hits, priority(row, record, year)
+        return (not elsewhere, len(matched), near, rarity, about, row.label in labels, title_hits,
+                priority(row, record, year))
 
     topic = [hit[0] for hit in sorted(hits, key=score, reverse=True)]
     return list(dict.fromkeys(direct + list(area) + topic))

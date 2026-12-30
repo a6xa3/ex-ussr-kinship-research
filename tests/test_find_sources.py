@@ -501,6 +501,135 @@ class FindSourcesTest(unittest.TestCase):
         hits = finder.suggestions(rows, ["wounded soldiers Russia"], None, None, set())
         self.assertEqual(hits[0], rows[-1])
 
+    def test_a_row_about_another_place_does_not_lead(self):
+        rows = list(finder.catalogue(
+            "| B | Книга памяти города Минска | url | Military casualty lists of the war |\n"
+            "| B | Кладбища Риги | url | Burials |\n"
+            "| B | Именные списки потерь | url | Military casualty lists |\n"
+            "| B | Книга памяти Беларуси | url | Минск и Рига: military casualty lists |\n"
+        ))
+        order = finder.suggestions(rows, ["Riga military casualty lists of the war"], None, None, set())
+        # The row that names both places and the one that names none keep their rank; Minsk alone goes last.
+        self.assertEqual(order, [rows[3], rows[2], rows[1], rows[0]])
+        # With no place asked for, the Minsk row has the most words of the question.
+        self.assertEqual(finder.suggestions(rows, ["military casualty lists of the war"], None, None, set())[0], rows[0])
+        for query, place in (("Riga military casualty lists", "рига"), ("Гродно наследственные дела", "гродн"),
+                             ("Grodno churches", "гродн"), ("Вильнюс выкупные дела", "вильнюс")):
+            lead = finder.suggestions(self.rows, [query], None, None, set())[0]
+            self.assertIn(place, finder.concepts(lead.label + " " + finder.visible_text(lead.raw)), query)
+
+    def test_a_related_place_is_not_another_place(self):
+        def order(title, query):
+            rows = list(finder.catalogue(f"| B | {title} | url | Military casualty lists of the war |\n"
+                                         "| B | Именные списки потерь | url | Military casualty lists |\n"))
+            return [row.label for row in finder.suggestions(rows, [query + " military casualty lists of the war"],
+                                                            None, None, set())]
+
+        # Russia, the seat of an archive in brackets, the country of the town, a town of the country,
+        # the governorate of the town and a neighbour: each row has the most words of the question and leads.
+        for title, query in (("Книга памяти России", "Riga"), ("РГВИА (Москва)", "Riga"), ("Архив Латвии", "Riga"),
+                             ("Книга памяти города Минска", "Belarus"), ("Книга памяти Тулы", "Russia"),
+                             ("Книга памяти Вильнюса", "Lithuania"), ("Ревізькі казки Поділля", "Шаргород"),
+                             ("Черниговская губерния", "Брянск"), ("Hungaricana", "Украина"),
+                             ("Туркестанский сборник", "Ташкент"), ("Кавказский календарь", "Тифлис"),
+                             ("Архив Армении", "Кавказ"), ("Кубанская генеалогия", "Кавказ")):
+            self.assertEqual(order(title, query)[0], title, query)
+        # Hungary holds the records of Transcarpathia, not of a town elsewhere in Ukraine.
+        for title, query in (("Книга памяти города Минска", "Riga"), ("A magyar katona veszteségei", "Chernihiv"),
+                             ("A magyar katona veszteségei", "Kharkiv Ukraine"),
+                             ("MNL: Katonák a Gulágon", "Tomsk"),
+                             ("ДАПО (Полтава): электронный ресурс", "Riga")):
+            self.assertEqual(order(title, query)[-1], title, query)
+        # A village and a surname are not Hungary.
+        self.assertEqual(finder.concepts("Венгерово Венгеров Венгерка Угорськ") & finder.PLACE_KEYS, set())
+        for word in ("Австро-Венгрия", "Венгрии", "венгерский", "Угорщина", "Hungary", "Magyar"):
+            self.assertIn("венгрия", finder.concepts(word), word)
+        # Each of these rows led, or stood in the first three, before a row about another place went last.
+        for query, label in (
+            ("Гродно рекрутские списки", "РГВИА (Москва)"), ("Волынь дворянские дела", "ЦДІАК (Киев)"),
+            ("Украина католические метрики", "Волынские католические метрики"),
+            ("Россия ревизские сказки", "Ревизские сказки Тульской губернии"),
+            ("Литва инвентари", "Акты Виленской комиссии, т. XXV"), ("Рига каталог архива", "MeklēLNA"),
+            ("Шаргород ревізькі казки", "ревізькі казки Поділля"),
+            ("Брянск выкупные дела", "выкупные дела Черниговской губернии"),
+            ("Zakarpattia Ukraine maps", "Hungaricana: карты"), ("Венгерово метрические книги", "Метрические книги"),
+        ):
+            first = [row.label for row in finder.suggestions(self.rows, [query], None, None, set())[:3]]
+            self.assertTrue(any(label in found for found in first), (query, first))
+
+    def test_a_row_about_the_country_of_the_town_stands_with_the_rows_about_the_town(self):
+        rows = list(finder.catalogue(
+            "| B | Кладбища Риги | url | Burials |\n"
+            "| B | Адресные книги Риги | url | Directories |\n"
+            "| B | Газеты Риги | url | Newspapers |\n"
+            "| B | Паспорта Риги | url | Passports |\n"
+            "| B | Домовые книги Риги | url | House registers |\n"
+            "| B | Jews of Latvia | url | Names and fates |\n"
+            "| B | Jews of Russia | url | Names and fates |\n"
+        ))
+        order = [row.label for row in finder.suggestions(rows, ["Riga Jews"], None, None, set())]
+        # Latvia is the country of Riga, and its row has the rarer word; a title that names Russia says
+        # nothing of the town.
+        self.assertEqual((order[0], order[-1]), ("Jews of Latvia", "Jews of Russia"))
+        for query, label in (("Riga Jews", "Jews of Latvia"), ("Вильно инвентари", "Акты Виленской комиссии"),
+                             ("Ташкент сборник", "Туркестанский сборник")):
+            first = [row.label for row in finder.suggestions(self.rows, [query], None, None, set())[:5]]
+            self.assertTrue(any(label in found for found in first), (query, first))
+
+    def test_a_record_type_of_the_vocabulary_stands_with_the_rows_about_the_town(self):
+        towns = "".join(f"| B | {name} Киева | url | Kyiv |\n"
+                        for name in ("Адресные книги", "Газеты", "Кладбища", "Паспорта", "Домовые книги"))
+        rows = list(finder.catalogue(towns + "| B | Памяти героев | url | Списки раненых |\n"
+                                     "| B | Бессмертный полк | url | Regiment |\n"))
+        # «раненых» is a record type of the vocabulary and the rarer word; «regiment» is a word like any other.
+        self.assertEqual(finder.suggestions(rows, ["Kyiv wounded soldiers"], None, None, set())[0].label, "Памяти героев")
+        self.assertEqual(finder.suggestions(rows, ["Kyiv regiment"], None, None, set())[-1].label, "Бессмертный полк")
+        # A phrase that concepts() reads as one word is a record type too: «первая мировая».
+        for query, label, top in (("Kyiv wounded soldiers", "Памяти героев Великой войны", 3),
+                                  ("Riga Holocaust", "USHMM", 3), ("Томск первая мировая", "РГВИА", 10)):
+            first = [row.label for row in finder.suggestions(self.rows, [query], None, None, set())[:top]]
+            self.assertTrue(any(label in found for found in first), (query, first))
+        lead = finder.suggestions(self.rows, ["Гродно полк"], None, None, set())[0]
+        self.assertIn("гродн", finder.concepts(lead.label + " " + finder.visible_text(lead.raw)))
+        # Of rows with the same record type, the one about the country of the town is first.
+        rows = list(finder.catalogue("| B | Башархив: ревизские сказки | url | Уфа |\n"
+                                     "| B | Архив Беларуси | url | Ревизские сказки |\n"))
+        self.assertEqual(finder.suggestions(rows, ["Могилев ревизские сказки"], None, None, set())[0], rows[1])
+        first = [row.label for row in finder.suggestions(self.rows, ["Могилев ревизские сказки"], None, None, set())[:3]]
+        self.assertTrue(any("архив Беларуси" in found for found in first), first)
+        # Yad Vashem's row says «Шоа».
+        for word in ("Шоа", "Shoah", "Холокоста", "Голокосту", "Holocaust"):
+            self.assertEqual(finder.concepts(word), {"холокост"}, word)
+
+    def test_lists_and_victims_choose_no_row_beside_a_place(self):
+        for word in ("list", "lists", "victim", "victims"):
+            self.assertEqual(finder.suggestions(self.rows, [f"Minsk {word} census"], None, None, set()),
+                             finder.suggestions(self.rows, ["Minsk census"], None, None, set()), word)
+        # With no place they are the question.
+        first = [row.label for row in finder.suggestions(self.rows, ["casualty lists"], None, None, set())[:3]]
+        self.assertTrue(any("СВРТ" in found for found in first), first)
+        self.assertTrue(finder.suggestions(self.rows, ["list of victims"], None, None, set()))
+
+    def test_a_country_by_any_of_its_words_is_broad_geography(self):
+        # The last row has a word the vocabulary does not know: beside a town it would stand after the others.
+        for country, word in (("Россия", "Russia"), ("Норвегия", "Norway"), ("Венгрия", "Hungary"),
+                              ("Lietuva", "Lietuva"), ("Казахстан", "Kazakh"), ("Кыргызстан", "Kirghiz")):
+            rows = list(finder.catalogue(
+                f"| A | Birth records | url | {country} |\n"
+                f"| A | Parish books | url | {country} |\n"
+                f"| B | Census | url | {country} |\n"
+                "| B | Ship manifests | url | Passengers |\n"
+            ))
+            self.assertEqual(finder.suggestions(rows, ["passengers " + word], None, None, set())[0], rows[-1], word)
+        # Nor do rows titled with the towns of the country stand before it.
+        rows = list(finder.catalogue("".join(f"| A | Архив {town} | url | Россия |\n" for town in ("Тулы", "Томска", "Курска"))
+                                     + "| B | Ship manifests | url | Passengers |\n"))
+        self.assertEqual(finder.suggestions(rows, ["passengers Russia"], None, None, set())[0], rows[-1])
+        # Nor do rows with a record type of the vocabulary: the rarer word chooses, as before.
+        rows = list(finder.catalogue("".join(f"| A | Census {part} | url | Returns |\n" for part in "ABC")
+                                     + "| B | Ship manifests | url | Passengers |\n"))
+        self.assertEqual(finder.suggestions(rows, ["passengers census Russia"], None, None, set())[0], rows[-1])
+
     def test_missing_in_action_is_a_phrase_and_not_a_conflict(self):
         for term in ("зник безвісти", "пропал без вести", "без вести пропавшие", "missing in action"):
             hits = finder.suggestions(self.rows, [term], None, None, set())
