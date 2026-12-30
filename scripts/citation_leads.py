@@ -19,7 +19,31 @@ UNCERTAIN = re.compile(r"\?|\b(?:или|либо|або|ці|возможно|п
 URL = re.compile(r"\b(?:https?|ftp)://\S+", re.I)
 
 
-ARCHIVE = re.compile(r"\b((?:да|га|цд|рг|цг|ца|нар|н[иг]а|niab)[^\W\d_]{0,10})[\s,.:;/]*$", re.I)
+# The archives of the other regions count in capitals only: «era» is also a word. Uzbekistan's two are
+# written «НАУз» and «ЎзМА». «ЦГА РК», «ЦГИА СПб»: the letters that name the republic or the city stay with
+# the code, and only with these two: «РГИА ДВ» is another archive than РГИА.
+OTHER = "|".join(sorted(archive_routes.OTHER_ARCHIVES | {"НАУз", "ЎзМА"}, key=len, reverse=True))
+ARCHIVE = re.compile(r"\b((?:(?i:да|га|цд|рг|цг|ца|нар|н[иг]а|niab)[^\W\d_]{0,10}|ЦГИ?А\s+[А-ЯЁ]{2}[а-яё]?\b|"
+                     + OTHER + r"))[\s,.:;/]*$")
+# «EAA.5100.1.378», «ERAF.129SM.1.12345», «LVIA 391-6-110»: these archives write a call number of three parts
+# with no «f.»: fond, inventory, file. After a space the parts stand with hyphens, and a date is no call
+# number: «LVVA 12.05.2019», «LVA 1941-06-14», «ERA 1920-1940-х годов». «LVIA 1262-1-12» is one: no month 14,
+# no year 4011.
+# shortcut: a call number that is also a date of 1500–2099 («EAA 1865-2-13») is not read, and a hyphened date
+# with a two-digit year («LVA 25-03-49») or a phone number after a code still is; tighten the second
+# pattern if a tree shows one.
+CODE = r"\b(" + OTHER + ")"
+DASH, MONTH, DAY, YEAR = "[–—-]", r"(?:0?[1-9]|1[0-2])", r"(?:0?[1-9]|[12]\d|3[01])", r"(?:1[5-9]|20)\d\d"
+DATE = "(?:" + YEAR + DASH + MONTH + DASH + DAY + "|" + DAY + DASH + MONTH + DASH + YEAR + r")(?!\d)"
+PLAIN = (re.compile(CODE + r"\.(" + archive_routes.FOND_ID + r"[^\W\d_]?)\.(\w+)\.\d"),
+         re.compile(CODE + r"\s+(?!" + DATE + ")(" + archive_routes.FOND_ID + ")" + DASH + r"(\d\w*)" + DASH + r"\d"))
+
+
+def same(flat, fond, found):
+    """The labelled fond repeats the call number of three parts: «EAA.0031.1.5 (EAA, f. 31)»."""
+    before = ARCHIVE.search(flat[:fond.start()])
+    return (archive_routes.id_key(found[1]) == archive_routes.id_key(fond[1])
+            and (not before or before[1] == found[0]))
 
 
 def extract(item, events, pointers):
@@ -34,6 +58,9 @@ def extract(item, events, pointers):
         return None
     flat = archive_routes.KYIV.sub(r"\1 ", " ".join(value.split()))
     flat = re.sub(r"\s*/\s*", "/", flat)
+    # Saaga gives the frame of the page after the call number: «EAA.1295.1.754:163?19,717,1151,427,0».
+    # After any other reference «?» stays an uncertain reading. The run is bounded: a long note stays linear.
+    flat = re.sub(r"(\b(?:" + OTHER + r")\.[\w./-]{1,40}:\d+)\?\d+(?:,\d+){2,4}", r"\1", flat)
     # A Latin «f.» is a fond only after an archive code; elsewhere it is a folio: «f. 12v».
     fonds = [m for m in archive_routes.NUMBER.finditer(flat)
              if not m[0].casefold().startswith("f.") or ARCHIVE.search(flat, max(0, m.start() - 64), m.start())]
@@ -45,7 +72,8 @@ def extract(item, events, pointers):
             triple = None
     # Keep page-only references and titles attached to the original source path.
     # Never construct a new call number by concatenating neighboring clauses.
-    if not (fond or triple or tag in {"PAGE", "TITL", "CALN"} or tag.startswith("_")):
+    plain = [found for shape in PLAIN for found in shape.findall(flat)]
+    if not (fond or triple or plain or tag in {"PAGE", "TITL", "CALN"} or tag.startswith("_")):
         return None
     event = next((p for p in path if p["tag"] in EVENTS), None)
     origin = {"owner": item["owner"]["xref"], "type": item["owner"]["type"],
@@ -62,8 +90,9 @@ def extract(item, events, pointers):
         origin["event_details"] = {k: v for k, v in events[str(event["line"])].items()
                                    if k in {"DATE", "PLAC", "TYPE"} and isinstance(v, str)}
     mixed = fond and triple and not fond.start() <= triple.start() < fond.end()
-    ambiguous = bool(UNCERTAIN.search(flat) or mixed or len(fonds) > 1
-                     or len(TRIPLE.findall(flat)) > 1)
+    # Two call numbers: also one of three parts beside a labelled fond of another number or archive.
+    ambiguous = bool(UNCERTAIN.search(flat) or mixed or len(fonds) > 1 or len(TRIPLE.findall(flat)) > 1
+                     or len(plain) > 1 or fond and plain and not same(flat, fond, plain[0]))
     reference = ""
     if not ambiguous and (triple or fond):
         start = (fond or triple).start()
@@ -75,6 +104,10 @@ def extract(item, events, pointers):
                 reference = match[1] + " ф. " + fond[1] + (" оп. " + opis[1] if opis else "")
             else:
                 reference = match[1] + " " + triple[0]
+    if not reference and not triple and plain and not ambiguous:
+        # Written as a labelled call number, so that the catalogue row of the fond is found. Also when the
+        # fond is repeated with no code before it: «EAA.1865.2.132 (фонд 1865, опись 2, дело 132)».
+        reference = "{} ф. {} оп. {}".format(*plain[0])
     # A linked family event may belong to a different region from the current question.
     code = reference.partition(" ")[0].upper()
     place = value if archive_routes.region_names(code, value) else origin.get("event_details", {}).get("PLAC", "")
