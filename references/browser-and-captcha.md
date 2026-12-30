@@ -95,6 +95,8 @@ A “digitized” label or ЭФП (electronic use collection) establishes neithe
 
 If viewing requires registration or a subscription purchase, prepare the list of needed files and leave that step to the user under §§4–5a. Use an existing lawful session within scope. Check which inquiry services the archive supports (`source-strategy.md` §11). Restrictions at one archive do not generalize to others.
 
+Some archive portals offer a notice when a file is digitized. Mention it when a relevant file is unavailable. The subscription uses the user's account and contact details, so subscribe only if the user asks, in the user's own session (§§4–5a). Record the file reference and the date in the working plan as awaiting digitization. The site may not confirm the request. Check the subscription in the account if possible.
+
 For time-limited paid access, prepare files and book sections before activation and check when time starts and payment is credited. Size the session to task and agreed terms without a mandatory separate schedule.
 
 ## 5d. Assigned searching in the user’s browser
@@ -126,6 +128,14 @@ A remote AI search does not show which network opened a source. Its link, paraph
 The author of [PR #79](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/79) reported that portals responded directly for an in-country user but timed out through that user’s VPN. This is an observation about one setup. If access from the user’s actual location is permitted, explain how to restore an ordinary direct connection for that site in their existing client. The user changes the settings. Never falsify location or bypass access terms. If direct routing is unavailable, continue the permitted alternatives.
 
 **Failure stage.** Where useful distinguish confirmed DNS failure, TCP timeout before TLS, certificate validation error and HTTP response/block page. Generic “timeout” does not locate the stage. Use available client diagnostics without requiring a network investigation. An additional trusted certificate can address a specific trust-chain error if provenance, validity and client use are verified. It cannot fix DNS, unreachable TCP, a hostname mismatch, expiry or HTTP refusal. For the existing GWAR client see `ww1-search.md`, technical details. Keep TLS verification and system trust intact. For a confirmed TCP timeout record known time, client and stage under §8, leave unknown causes open, pursue alternatives and retry on new grounds. Observations in [#362](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/362) on 28 November 2026 concerned one environment and establish neither current portal availability nor geoblocking. Changing networks, proxies or VPNs to bypass real restrictions is prohibited. Returning to a permitted direct connection from an existing VPN is described above.
+
+### Memorial snapshots
+
+For the former USSR repression index on `lists.memo.ru`, a surname can lead to a public record even without a known item URL. On 26 December 2026 the [contributor](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/pull/596) followed links from the [alphabet](https://web.archive.org/web/20250101155822/https://lists.memo.ru/) through [letter А](https://web.archive.org/web/20250104012308/https://lists.memo.ru/index1.htm) and its [first surname range](https://web.archive.org/web/20250104012616/https://lists.memo.ru/l1.htm). Continue to the spelling and its entries where available. Captures can be missing. Keep sensitive details in the private case.
+
+- If a frame stays blank, follow the printed link's `href` separately. Resolve relative paths against the original page URL and look up that page in Wayback. Follow the actual links for each spelling, without guessing file numbers.
+- A surname link with a fragment (for example, `page.htm#entry`) points into a shared page. Look up the page without the fragment, then restore the anchor and verify the heading and all entries for that spelling. Record the original URL, final replay URL including the anchor, actual capture date after redirects and the entry’s «Источник». The index and record may have different capture dates.
+- A replay of the `base.memo.ru` search form does not establish that its POST search works. Log a missing capture or failed search as a coverage gap. Group copies derived from the same memory-book entry together, including matching Open List entries.
 
 ## 7. Rate limits and blocking
 

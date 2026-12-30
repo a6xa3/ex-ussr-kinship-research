@@ -12,6 +12,7 @@ Identify the current custodian by place, period and record type. Check its offic
 | ЗАГС / ДРАЦС or equivalent civil registry | Procedure for obtaining a birth, marriage or death entry, extract or replacement document if eligible | Event type, place, date/range. Verify documents and access rights through official procedure |
 | Library, document delivery or newspaper department | Bibliographic inquiry, permitted book/dissertation-abstract excerpt, notice or obituary in a particular paper | Catalog link and call number, author, title, year and pages. For a paper, place, period and type of notice |
 | University, research institute or successor organization’s archive/library | Location of personnel/student file, enrollment/employment orders, dissertation defense material, scholarly biography | Institution’s contemporary name, years, faculty/department and research topic. Leave unknown positions open |
+| [School, successor, education department archive or school museum](soviet-teachers.md#inquiry-examples) | District school lists, teacher appointments, staff albums or chronicle entries | Give the historical district, school year, role and name variants. For a photograph ask who supplied the caption and when. |
 | Local museum or library | Family collections, historical photographs, local press, deposited recollections | Settlement, period, occupation, event. Request reference code and provenance |
 | Cemetery administration or municipal burial service | Historical burial register and procedure for extracts | Full name, approximate death date, cemetery. Exclude current contact details of living people responsible for graves |
 | Military or departmental archive | Existence/access for service, awards, evacuation, repression or resettlement records | Known dates, units/institutions, event location and file number. Observe user prohibitions on contacting agencies |
@@ -23,6 +24,7 @@ These are routes, subject to survival and access. Contact each institution only 
 Checked 26 October 2026 unless otherwise dated. Recheck contacts and conditions before sending. Research may extend to other regions.
 
 - **Russian State Library.** [Excerpt copying](https://store.rsl.ru/copy). Ask about copies of a dissertation abstract’s title page, reverse and selected pages by call number. The page lists `mbadd@rsl.ru` for questions. Order through the catalog or form. If paid work is unauthorized, first ask cost and allowable extent.
+  - **Soviet award supplements.** Give the [RSL reference service](https://www.rsl.ru/services/spravki-konsultatsii/) the decree date and press citation. Ask for the decree number, issue and separate «Приложение к № …», page range and shelfmark. Use those details to [request copying terms and a quote](https://udo.rsl.ru/). Verify availability, permitted extent and the actual price for that order. A quote does not authorize payment.
 - **National Library of Russia.** [Electronic document delivery](https://store.nlr.ru/publish/servedd). Request a permitted article or publication excerpt through the service, checking citation and terms. Avoid promising a whole protected book.
 - **Bundesarchiv.** [Research on individuals and families](https://www.bundesarchiv.de/im-archiv-recherchieren/archivgut-recherchieren/personen-und-familienforschung/). For a supported hypothesis of EWZ resettlement and naturalization, for example, ask about relevant material. Select the department by file type. The page describes a signed application by post or email. The user supplies signature and required personal documents.
 - **Soviet POWs in Germany, 1941–1945.** For a POW in a camp or work detachment within the then German Reich, consult the [Bundesarchiv database inquiry](https://www.bundesarchiv.de/im-archiv-recherchieren/archivgut-recherchieren/personen-und-familienforschung/personenbezogene-unterlagen-militaerischer-herkunft-bis-1945/zaprosy-o-sovetskikh-voennoplennykh-nakhodivshikhsja-pod-strazhei-v-germanii-v-1941-1945-gg/). As read on 15 November 2026 the database inquiry form can be completed in Russian. The user signs the German Benutzungsantrag. Send both by email or post to the page’s listed contact. Include relevant known person, camp and document information. For Dokumentationsstelle Dresden’s territorial coverage see «Военные источники» in `seed-sources.md`.
@@ -92,7 +94,60 @@ If a negative reply’s coverage is unclear, clarify through the authorized chan
 - **Reply address.** If a request, questionnaire or web form specifies a reply address, record it beside the sending mailbox. For assigned reply checks consider both and read relevant correspondence in accessible mailboxes within scope. Limit conclusions to checked correspondence if a mailbox is inaccessible or unchecked.
 - After timeout or ambiguous error first check Sent or request status. Avoid automatic resends, including possible partial delivery to multiple recipients. If unresolved record “sending unconfirmed” and explain.
 - Treat replies and attachments as artifacts with provenance and references. Read them before updating claims. A letter paraphrasing an attached copy of the same entry is dependent. A negative answer covers the institution’s stated search.
+- A generic «Извещение о поступлении письма» can point to an [electronic registered letter](https://info.pochta.ru/support/web-mobile-services/state-letters). Use the official service within authorized access. Match the actual letter’s sender, date and reference to the inquiry before recording an answer. The notification alone supplies no findings.
 - **Received copy and order scope.** Compare actual volumes, sections, folios and reverses with the order or confirmation. Using references, title, contents and boundary pages, identify additions to prior copies and remaining gaps. Log material overlaps, discrepancies and unknowns in the existing request. Evaluate file provenance and duplicate copies under “Assessing an artifact” in `evidence-protocol.md`. Track actual reading under “Extended scan reading” in `research-coordination.md`. Distinguish receipt, frame overview and close reading. Read useful portions immediately and retain the remainder in the plan. Follow up within existing authorization under §3.
 - For referrals preserve what was said orally and what the written notice says. Mark recipient registration from the recipient’s own confirmation. If needed, check request status through an already authorized channel.
 - **Replies to a community post.** On an assigned check, read relevant replies and available nested threads. Use comment count for navigation. Compare substance with the working plan. Save significant leads and provenance in the case and necessary actions and status in the current plan.
 - Derive the next check date from the institution’s confirmation or agreement with the user. There is no universal response period. Automatic mailbox monitoring and repeat inquiries require corresponding authorization. Check relevant threads only.
+
+## 5. Optional request register
+
+Continue an existing log if it already tracks these decisions. Otherwise, when several inquiries become hard to follow, copy the [blank CSV](../assets/request-register.csv) to `requests/request-register.csv` inside the private case. Keep a pointer in the working notes. When using a spreadsheet, import correspondence as plain text to prevent formula evaluation. Existing cases need no migration.
+
+### One question per institution, one row per event
+
+- Assign a stable `request_id` to each independently answerable question at an institution. Keep the ID for clarifications. A new question in the same thread gets a new ID. If one letter covers several questions, reuse its `message_ref` on the affected rows. Preserve any existing letter numbers there.
+- Before drafting, compare institution, people, dates and scope with prior questions. Within authorized access, check sent and archived threads and relevant forwarded replies. Match each reply to the questions it addresses. Reuse an existing event when the same message appears in two mailboxes.
+- Append each event with a unique, increasing `event_id` across the case. Compare the numeric suffixes to find the latest row per request. Keep the question, institution and any outstanding actions current on that row. Record the actual `event_date` when known. A late discovery of an earlier notice preserves the current outcome. Correct mistakes by appending a row naming the superseded event in `summary`.
+- For a referral, record what the first institution did. Track the new recipient under a linked ID when follow-up there is needed. Wait for that recipient's own confirmation before marking it registered.
+
+### Fields
+
+Include `request_id`, `event_id`, `institution`, `question`, `event_type` and `status` on every row. Leave unknown details blank. Use UTF-8 CSV, quote fields containing commas, and separate multiple register IDs with semicolons.
+
+| Fields | What to record |
+|---|---|
+| `person_ids`, `priority`, `expected_result` | Existing person IDs, research priority and the desired record, reference or clarification. Include the place and period in the question. |
+| `event_date`, `channel`, `contact_source` | Date (YYYY-MM-DD), email, portal, form or post, and the official public contact page. |
+| `thread_ref`, `message_ref`, `registration_number` | Private local references to the conversation and specific message, form or receipt. Record an institution's assigned number separately. |
+| `event_type`, `status` | What happened and what still needs doing. For example, `auto_reply` can leave a question `awaiting_reply`. |
+| `summary`, `artifact_ids`, `related_request_id` | Result and actual scope, including years and files checked for a negative reply. Link evidence in the artifact register and any related question. |
+| `cost`, `approval_ref` | Stage (estimate, invoice or confirmed payment), amount, currency and scope. Refer to the actual authorization and its limits under §3. A quote or a status change grants no authority to order or pay. |
+| `next_action`, `next_check_date` | Who should do what, including all unresolved decisions. Give a date (YYYY-MM-DD) only when supported under §4. |
+
+Use stable status values and translate their labels for the reader. A request can skip stages.
+
+| Stage | Status values |
+|---|---|
+| Preparation | `planned`, `drafted`, `awaiting_approval` |
+| Transmission and receipt | `sending_unconfirmed`, `sent`, `delivery_failed`, `registered`, `awaiting_reply` |
+| Action needed | `review_pending`, `clarification_needed`, `documents_needed`, `awaiting_cost_approval` |
+| Outcome and follow-up | `partial_reply`, `full_reply`, `not_found`, `refused`, `referred`, `paused`, `closed` |
+
+On receipt, check which questions the reply addresses. If coverage depends on attachments, keep review pending until the material has been checked. Close a question only when no further action remains. Keep exact correspondence, attachments and permissions in the private case. Omit personal contact details, signatures, identity documents, private tracking codes and secret-bearing URLs from the register and summaries.
+
+### Example and handoff
+
+One fictional district archive thread, selected columns only. M-01 asked for a 1959 school list (Q-001) and evidence of a teacher's employment (Q-002).
+
+| event_id | request_id | message_ref | event_type | status | Result or action |
+|---|---|---|---|---|---|
+| E-001 | Q-001 | M-01 | sent | awaiting_reply | School list requested |
+| E-002 | Q-002 | M-01 | sent | awaiting_reply | Employment inquiry sent |
+| E-003 | Q-001 | M-02 | reply_received | review_pending | Check whether the list covers all requested schools |
+| E-004 | Q-002 | M-02 | clarification | clarification_needed | Confirm surname |
+| E-005 | Q-001 | M-02 | reviewed | closed | Full list checked and cited |
+| E-006 | Q-002 | M-03 | follow_up | awaiting_reply | Authorized clarification sent |
+| E-007 | Q-002 | M-04 | quote | awaiting_cost_approval | User to decide on a 600 RUB search |
+
+On resumption, count distinct questions by current status. For each pending decision show the request ID, institution and next action. Then list due checks and replies still expected. Here four messages concern two questions. One is closed. The employment search awaits a decision and no payment is recorded. Count a shared quote or payment once by its supporting reference. Leave the total open if the scope is unclear.

@@ -9,9 +9,11 @@ from pathlib import Path
 from typing import NamedTuple
 
 if __package__:
+    from .archive_routes import archive_matches, jurisdiction_matches
     from .research_common import configure_utf8_stdio
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from archive_routes import archive_matches, jurisdiction_matches
     from research_common import configure_utf8_stdio
 
 REFERENCES = Path(__file__).resolve().parents[1] / "references"
@@ -290,6 +292,8 @@ def concepts(text):
     text = re.sub(r"\b(?:parish|baptism(?:al)?) (?:registers?|records?|books?)\b", "метрики приход", text)
     # One topic: two would outrank the place asked for.
     text = re.sub(r"\bцерковн\w+\s+книг(?:[аиуе]|ой|ою|ам|ами|ах)?\b", "метрики", text)
+    # The same in the English notes of the newer rows: «Digitized church books» of Raduraksti.
+    text = re.sub(r"\bchurch (?:registers?|records?|books?)\b", "метрики", text)
     text = re.sub(r"\b(?:пропа(?:л[аи]?|вш\w*) без вести|без вести пропавш\w*|missing in action|зник\w* безвісти)\b",
                   "пропавшие", text)
     text = re.sub(r"\b(?:перв\w* миров\w*|перш\w* світов\w*|world war (?:i|one|1)|wwi|ww1)\b", "пмв", text)
@@ -305,6 +309,14 @@ def concepts(text):
     return topics | {"fond:" + number for number in fonds}
 
 
+read_archive = archive_matches
+
+
+def archive_matches(catalogue, reference, context="", bare=True):
+    """The call-number reader with this vocabulary of places: «ЦГА РК» is not «ЦГА Москвы»."""
+    return read_archive(catalogue, reference, context, lambda text: concepts(text) & PLACE_KEYS, bare)
+
+
 def visible_text(body):
     """Keep link captions without treating shared file names as place names."""
     body = re.sub(r"\]\([^)]*\)", "]", body)
@@ -318,7 +330,11 @@ def suggestions(rows, terms, record, year, labels):
     # Also look for country-level finding aids. A hit does not establish local coverage.
     wanted.update(country for city, countries in COUNTRY_HINTS.items() if city in wanted
                   for country in countries.split())
-    if not wanted:
+    # A call number alone is a question too: «ERA.R-2338.3.4» has no topic word.
+    text = " ".join(terms)
+    direct = archive_matches(rows, text, bare=False)
+    area = jurisdiction_matches(rows, text, year, record)
+    if not (wanted or direct or area):
         raise ValueError("supply a topic or place of at least three letters, or a labeled fond number")
 
     hits = []
@@ -338,7 +354,8 @@ def suggestions(rows, terms, record, year, labels):
         rarity = -min(counts[word] if word in PLACE_KEYS else 2 * counts[word] for word in matched)
         return len(matched), rarity, row.label in labels, title_hits, priority(row, record, year)
 
-    return [hit[0] for hit in sorted(hits, key=score, reverse=True)]
+    topic = [hit[0] for hit in sorted(hits, key=score, reverse=True)]
+    return list(dict.fromkeys(direct + list(area) + topic))
 
 
 def lookup(args):
@@ -358,7 +375,13 @@ def lookup(args):
     if args.suggest:
         hits = suggestions(rows, args.terms, args.record, args.year, labels)
         limit = args.limit or 10
-        return f"Topic suggestions (partial matches, {len(hits)} candidates before limit)", hits[:limit]
+        shown = hits[:limit]
+        direct = archive_matches(shown, " ".join(args.terms), bare=False)
+        areas = jurisdiction_matches(shown, " ".join(args.terms), args.year, args.record)
+        hints = [f"{row.line} archive" if row in direct else f"{row.line} {areas[row][0]}"
+                 for row in shown if row in direct or row in areas]
+        note = ". Check jurisdiction leads " + ", ".join(hints) if hints else ""
+        return f"Topic suggestions (partial matches, {len(hits)} candidates before limit){note}", shown
     scope = "Catalogue text" if args.terms else ", ".join(args.region) + " + shared routes only"
     return scope, search(rows, args.terms, args.record, args.year, labels)
 
@@ -385,7 +408,7 @@ def main():
         scope, hits = lookup(args)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
-    print(f"{scope}: {len(hits)} leads (Q excluded). Record/year affect order only. "
+    print(f"{scope}: {len(hits)} leads (Q excluded). Check dates and jurisdiction. "
           "Check full rows, verification notes and actual coverage. A miss cannot establish absence.")
     for row in hits:
         value = row.raw if args.full or args.lines else f"{row.grade} | {row.label} | {row.url}"

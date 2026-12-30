@@ -53,6 +53,8 @@ An index locates an original. Inspect the image when available.
 
 Record when the entry was made and who supplied the information. A death entry can be primary for death date but secondary for birthplace. An autobiography may directly attest self-identification yet reflect motive and error.
 
+On a reissued certificate, preserve a dash in an official field separately from any pencil addition. Record the note’s position, hand and unknown authorship as appropriate. Cite the same scan for both observations. An unattributed note is a lead and cannot fill the official field or independently confirm the relationship.
+
 **Counts and birth order in family testimony.** Preserve exact words. Separate total children, birth order and completeness of recall. “Five in all” does not mean “the fifth child”; “I remember three” establishes neither total births nor survivors. Failure to remember someone alone cannot establish that they died earlier. Keep clarifications with the earlier account and revisit dependent conclusions without guessing away conflicts.
 
 **Мемуар члена семьи.** Воспоминания мужа или жены дают прямые сведения о супруге, но написаны позже и заинтересованным лицом. Вес мемуара повышайте проверкой других людей и событий, которые он называет, по независимой печати того времени. В одном деле муж в мемуаре назвал девичью фамилию жены, преемника по школе и её второго мужа. Правительственный вестник того времени нашёл этих людей на названных должностях и в названном порядке, и это подкрепило мемуар. Сама девичья фамилия остаётся сведением одного источника, пока её не подтвердит запись о событии.
@@ -75,6 +77,8 @@ Use `clear`, `partial`, `poor` or `unreadable`. Preserve the fragment, page and 
 When using several records to corroborate a claim, check their contents and provenance: who reported the detail, where it came from and whether it was copied. The same parish, archive or scribe alone does not establish dependence. Different institutions or forms do not guarantee independence. If provenance is unclear, record uncertainty and continue. Failure to detect copying does not establish another independent chain. Investigate origins further where they could affect a material conclusion, without requiring a provenance audit of every document.
 
 A marriage record may copy a birth date from an attached parish extract while independently documenting the marriage. The copied date adds no independent support for the birth. Assess the marriage separately without treating the entire document as independent or worthless. Check which event each field records before equating birth and baptism dates.
+
+**One chain that looks like two.** Suppose a family note places someone with a merchant in village N. A shop record naming a merchant there may support the merchant’s identity. Place and occupation in that record do not independently confirm the person’s residence. Check namesakes and seek a source linking the person to the household. Set status for each claim separately.
 
 **Military order referring to a list.** If the order cites “список вх. № …”, check the number against the list’s “Приложение к № …” heading or receipt stamp. Compare originating authority and date where given, person’s row and relevant column. Row numbers can change in copying. Keep both locators and context for the number beyond a row crop. Numbers can repeat in separate series. Even a verified citation does not prove that the family detail came from the list. If the order demonstrably copied that field, it shares one chain regardless of archival codes or custodians. The order can still be primary for its own directive. If number or list is unreadable or inaccessible, assert neither copying nor independent support. Seek a separately compiled record with the relationship field.
 
@@ -149,6 +153,8 @@ Insufficient data, dependent sources or an unresolved conflict.
 
 Status describes the result of verification. Keep useful `single-source` or `unresolved` findings and interim conclusions while seeking distinguishing evidence and exploring other branches.
 
+When revising several claim statuses, an authorized second reader can check the relevant originals and claims before seeing the proposed conclusions. Share only permitted material. The rereading may expose overstatements but adds no independent evidence chain.
+
 ## The `confidence` field
 
 Use qualitative `low`, `moderate` or `high` and always explain in `rationale`. Confidence is neither status nor a probability. Avoid percentages and increases based on dependent copies. Audit warns on nonempty values outside that scale.
@@ -182,6 +188,25 @@ Attributing a record to a person and proving a relationship edge are separate co
 
 **Ошибка раскрытия инициала в современных каталогах и пересказах.** Если современный сайт, музейная карточка или справочник приводит полное имя, которого нет в прижизненных источниках, проверьте прижизненную печать и профильные списки того же учреждения на форму с инициалом и переберите реальных носителей этого инициала в той же среде. В одном деле музейная карточка назвала скульптуру 1964 года «Māksliniece Kira Dāle», тогда как прижизненная статья 1984 года давала инициал «Māksliniece K. Dāle», а в том же союзе художников работала известная график Кармена Дале (1921–1998); у родственницы фамилия Дале была лишь по мужу (девичья — Мендельсон). Исключённое совпадение фиксируйте утверждением `claim_type: exclusion` с обоснованием, но убирайте его привязку из карточки родственника (`person-register.csv`), приложений и вопросов семье, чтобы казус не переходил в отчёт как правдоподобная версия.
 
+### Check life dates and parentage
+
+To screen the existing registers for date conflicts, you can run `python3 scripts/audit_evidence.py --case-dir PATH --check-chronology`. Use `--json` for the same coded messages in `errors` and `warnings`. An error returns exit code 1. A warning alone does so only with `--strict`. The check leaves the records and their evidence grades unchanged.
+
+| Code | Interpretation |
+|---|---|
+| CHR001 | Every supported death date precedes every supported birth date. |
+| CHR002 | Even the earliest possible biological parent birth year is the same as or later than the child's latest possible birth year. Check identities, dates and link direction. |
+| CHR003, CHR004 | All possible ages at the child's birth fall below or above the review limits (default 14–70 completed years). |
+| CHR005 | Even the shortest possible lifespan exceeds 110 completed years. Check for merged namesakes. |
+| CHR006 | The earliest possible birth is more than 366 days after the parent's latest possible death. Allow for posthumous births. |
+| CHR007 | The year ranges admit conflicting orderings. Resolve date precision before drawing conclusions. |
+
+Only CHR001 and CHR002 are errors. The other codes prompt review. Set nonnegative integer thresholds with `--min-parent-age`, `--max-parent-age`, `--max-lifespan` and `--max-posthumous-days` alongside `--check-chronology`. These defaults flag cases for review. They do not establish historical or biological limits.
+
+- Use `birth_estimate` and `death_estimate` for the actual events. Distinguish baptism, burial and registration dates. Accepted forms include `1895-04-17`, `17.04.1895`, `1895-04`, `1895`, inclusive `1890–1895` (also hyphen or em dash), `before 1895` / `до 1895` and `after 1895` / `после 1895` (exclusive). A missing day or month spans its full calendar interval.
+- Compare unmarked dates only on a common calendar basis. The helper uses Gregorian calendar arithmetic and performs no calendar conversion. Reconcile Old and New Style against the originals. Explicit calendar labels, dual dates, invalid values, free text and estimates such as `около 1895` or `about 1895` have no inferred bounds. Review these manually. The summary counts skipped nonempty estimates separately from blanks.
+- Parent checks require `relationship_type=parent-of` (A parent, B child) and explicit `biological_legal_household=biological`. Contradicted links are excluded from both counts. `biological_links` counts eligible links even when dates are missing. `unchecked_parent_links` counts parent links skipped for a missing or different role, including `biological-or-legal-as-recorded`. Preserve the recorded role. An unflagged link may lack usable dates and does not establish kinship.
+
 ### Comparing proposed parents
 
 Compare competing parent–child links in the existing case notes using identifying details, dates, places, source provenance and the roles each record actually states. Distinguish a conflicting reading from a conflict between identified people. A later marriage or a spouse named in a different record may explain an apparent conflict with parentage. Choose an available record likely to name the child with the relevant parent or to distinguish the families, and record what the result would resolve.
@@ -192,6 +217,8 @@ Compare competing parent–child links in the existing case notes using identify
 
 A birth, baptism, adoption or civil entry naming both is strong evidence. For corroboration seek an independent marriage, house register, census, military questionnaire, probate file, death or other family record.
 
+When a claim changes, reconcile it with the relevant `parent-of` row and both people’s report entries. Check the named parent, child and role against competing candidates. Link a verified match via `claim_ids` and review supporting and conflicting evidence before reassessing status. The audit follows these links without requiring duplicate artifact IDs and flags a declared group left without backing. It cannot infer an omitted link from a patronymic, a shared child ID or free text.
+
 ### Spouses
 
 A marriage entry is strong evidence. Supplement with children’s births, household lists, addresses and death entries. Cohabitation alone does not prove marriage.
@@ -200,9 +227,19 @@ A marriage entry is strong evidence. Supplement with children’s births, househ
 
 Establish shared parentage for each person. A common surname, household or patronymic is insufficient.
 
+Two independent baptism entries name the same parents, one for child A and one for B. Verify the parents’ identities beyond matching names and assess each parent–child link separately. Keep both `independence_group` values. If neither entry names the other child, explain in `rationale` why they form one complete chain for A and B sharing both recorded parents (`single-source`, possibly high confidence). A third baptism naming only child C adds no second chain for A and B.
+
+Look for a family list explicitly naming A and B as children of that couple, or separate records that together establish the same links again. Check the origin of the relationship details before counting a second independent chain. A list naming only their shared mother can support the maternal links alone.
+
 ### Grandparent and grandchild
 
 Establish and show each of the two parent–child edges separately.
+
+In a longer line, well-supported edges above one that is still `hypothesis` or `unresolved` connect those people to each other, not to the subject. Along that path keep them as candidate ancestors, count documented generations only up to the open edge, and say so when an edge is only `single-source`.
+
+Judge each path separately. In a pedigree with cousin marriages the same ancestor may be reached by several paths. An open or refuted edge on one path does not lower an ancestor who is also reached by another path whose every edge is supported. Name the path that carries the conclusion, and do not count two paths as independent evidence when they rest on the same record.
+
+Prioritize the check that would settle the most. If an edge is refuted, withdraw only people with no other path to the subject, and keep their records.
 
 ### Adoptive, guardianship, step and household relationships
 
@@ -263,7 +300,7 @@ Distinguish image defects from derivative-text defects. Zero OCR, HTR or draft t
 
 ## Connected tree for the reader
 
-When the user requests only connected family, separate research candidates from the tree linked to the starting people. Documented internal links of another family do not establish its bridge to the user’s family. Never invent intervening generations for connectivity. In a research report present hypotheses separately with qualifications.
+When the user requests only connected family, separate research candidates from the tree linked to the starting people. Documented internal links of another family do not establish its bridge to the user’s family. Never invent intervening generations for connectivity. In a research report present hypotheses separately with qualifications. A shared surname, settlement or witness role alone cannot connect families. Keep independent branches separate, even in the same village. Cite the evidence for any link across branches.
 
 The task determines inclusion, which may permit documentary links or explicitly attributed family testimony. Preserve a family account’s provenance and evidential weight. Absence of a document alone neither removes an accepted link nor makes it documentary. For GEDCOM apply the separate export rules in `gedcom.md`.
 

@@ -24,6 +24,11 @@ class FindSourcesTest(unittest.TestCase):
             self.assertFalse(list(Path(case).iterdir()))
             return result.stdout.decode("utf-8").splitlines()
 
+    def test_no_source_is_listed_twice(self):
+        # The fork and the original can each add the same row: git then keeps both without a conflict.
+        seen = [(row.label, row.url) for row in self.rows]
+        self.assertEqual(sorted({pair for pair in seen if seen.count(pair) > 1}), [])
+
     def test_indexed_and_shared_routes_keep_all_locator_lines(self):
         for region, expected, other in (
             ("belarus", ["Janka", "Zhnivo", "СОДД", "Shappoff"], "UaRoots"),
