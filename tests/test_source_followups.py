@@ -77,6 +77,22 @@ class Followups(unittest.TestCase):
         old = self.invoke("--inventory", str(saved), *args)["archival_citations"]
         self.assertEqual([x["state"] for x in old], ["blocked", "no-linked-check"])
 
+    def test_citations_of_the_other_regions_reach_their_archives(self):
+        path = self.case / "baltic.ged"
+        path.write_text("0 HEAD\n1 SOUR Test\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n"
+                        "1 NOTE LVIA, f. 768, ap. 1, b. 56\n1 NOTE RA, EAA.5100.1.378:15\n"
+                        "1 NOTE ЦГА РК. Ф. 44. Оп. 1. Д. 3171\n1 NOTE LVIA 641-1-5\n"
+                        "1 NOTE ERAF.129SM.1.12345\n1 NOTE Ответ LVVA 12.05.2019: сведений нет\n0 TRLR\n",
+                        encoding="utf-8")
+        data = self.invoke("--gedcom", str(path), "--xref", "@I1@")
+        # The date in the last note is no call number.
+        self.assertEqual([bool(hit["archive_lines"]) for hit in data["archival_citations"]], [True] * 5)
+        found = " ".join(route["url"] for route in data["routes"] if route["reason"] == "gedcom")
+        # The fourth note reaches the row of its fond, «LVIA: Vilnius passport records (f. 641)».
+        for site in ("eais.archyvai.lt", "ra.ee", "cga.kz", "virtualios-parodos.archyvai.lt"):
+            self.assertIn(site, found)
+        self.assertNotIn("arhivi.lv", found)
+
     def test_archive_ambiguity_and_numeric_dates(self):
         path = self.case / "notes.ged"
         path.write_text("0 HEAD\n1 SOUR Test\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n"
