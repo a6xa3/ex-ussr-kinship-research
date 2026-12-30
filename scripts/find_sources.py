@@ -292,6 +292,8 @@ def concepts(text):
     text = re.sub(r"\b(?:parish|baptism(?:al)?) (?:registers?|records?|books?)\b", "метрики приход", text)
     # One topic: two would outrank the place asked for.
     text = re.sub(r"\bцерковн\w+\s+книг(?:[аиуе]|ой|ою|ам|ами|ах)?\b", "метрики", text)
+    # The same in the English notes of the newer rows: «Digitized church books» of Raduraksti.
+    text = re.sub(r"\bchurch (?:registers?|records?|books?)\b", "метрики", text)
     text = re.sub(r"\b(?:пропа(?:л[аи]?|вш\w*) без вести|без вести пропавш\w*|missing in action|зник\w* безвісти)\b",
                   "пропавшие", text)
     text = re.sub(r"\b(?:перв\w* миров\w*|перш\w* світов\w*|world war (?:i|one|1)|wwi|ww1)\b", "пмв", text)
@@ -305,6 +307,14 @@ def concepts(text):
     words = set(re.findall(r"[^\W\d_]{3,}", text))
     topics = {next((group[0] for group in VOCABULARY if word.startswith(group)), word) for word in words}
     return topics | {"fond:" + number for number in fonds}
+
+
+read_archive = archive_matches
+
+
+def archive_matches(catalogue, reference, context=""):
+    """The call-number reader with this vocabulary of places: «ЦГА РК» is not «ЦГА Москвы»."""
+    return read_archive(catalogue, reference, context, lambda text: concepts(text) & PLACE_KEYS)
 
 
 def visible_text(body):

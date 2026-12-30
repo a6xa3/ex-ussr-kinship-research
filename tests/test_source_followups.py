@@ -345,7 +345,7 @@ class Followups(unittest.TestCase):
                     "LVIA, f. 768, ap. 1, b. 56", "LVIA 391-6-110", "LVIA F. 391, ap. 1, d. 607",
                     "LCVA, f. R-858, ap. 2", "LYA. Ф. К-1. Оп. 10", "KRVA, f. I-76, ap. 1", "KAA, f. 50, ap. 2, b. 199")),
                 ("https://www.ra.ee/dgs/explorer.php", (
-                    "EAA.5100.1.378", "RA, EAA.5100.1.378", "RA,EAA.5100.1.378", "EAA, f. 661, n. 1, s. 704",
+                    "EAA.5100.1.378", "RA, EAA.5100.1.378", "RA,EAA.5100.1.378", "LV, EAA.1.2", "EAA, f. 661, n. 1, s. 704",
                     "ERA.R-2338.3.4", "ERAF, f. 4, n. 1, s. 160", "RA, EFA.203.1718")),
                 ("https://archive.gov.ge/", ("НАГ. Ф. 3. Оп. 2. Д. 120", "ЦИАГ. Ф. 13. Оп. 11", "ЦГИАГ. Ф. 4. Оп. 8",
                                              "ЦАНИГ. Ф. 612. Оп. 1")),
@@ -362,10 +362,19 @@ class Followups(unittest.TestCase):
                 self.assertEqual(urls(reference), [url], reference)
         # Letters that several archives used stay unlinked: «ЦГА РТ» was Tatarstan and Tuva as well as
         # Tajikistan, «ЛГИА» was Vilnius, Riga and Leningrad. «ГИА» alone names no archive.
-        # Only «RA, » is skipped before a code.
+        # A code is read wherever it stands, yet a word is not a code: «era» and «pan» in small letters,
+        # and capitals that name no archive.
         for reference in ("ЦГА РТ. Ф. 1691. Оп. 1", "ЦГА ИПД РТ. Ф. 15. Оп. 6", "ЛГИА. Ф. 605. Оп. 13",
-                          "ГИА Чувашской Республики. Ф. 15", "RA ф. 5", "RAEAA.1.2", "LV, EAA.1.2"):
+                          "ГИА Чувашской Республики. Ф. 15", "RA ф. 5", "RAEAA.1.2", "the Soviet era, pan Kowalski",
+                          "lvia f. 391", "ЗАГС СССР, ВГД и НЭБ", "PDF"):
             self.assertEqual(urls(reference), [], reference)
+        # A label with a Latin «f.» is the row of that fond alone.
+        passports = next(row.url for row in catalogue if row.label.startswith("LVIA: Vilnius passport records"))
+        self.assertEqual(urls("LVIA, f. 641, ap. 2, b. 15"), [passports, "https://eais.archyvai.lt/repo-ext"])
+        # The suggestions read the same call numbers.
+        for query, url in (("ЦГА РК ф. 44", "https://cga.kz/"), ("LVIA, f. 768", "https://eais.archyvai.lt/repo-ext"),
+                           ("EAA.5100.1.378 метрические книги", "https://www.ra.ee/dgs/explorer.php")):
+            self.assertEqual(sf.find_sources.suggestions(catalogue, [query], None, None, set())[0].url, url, query)
 
     def test_continued_urls_keep_physical_lines_and_logical_owner(self):
         path = self.case / "split.ged"
