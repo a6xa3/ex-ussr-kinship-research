@@ -38,11 +38,17 @@ If usable text is missing for Russian-language Orthodox cursive (roughly 1780s�
 
 Use the title page, reference frames and book structure to choose sections, years and fields relevant to the question. Retain material candidates in scope, including as-yet unresolved namesakes. A contact sheet or OCR can identify frames for checking. Verify significant finds on the full image with relevant context. For preserving images and using overview strips see `field-lessons.md` §1.
 
+For a composite volume worth revisiting, save a map in the plan or beside the scans. Tie it to the exact copy and call number. Record frame spans, parish, dates and section, separating inspected frames from inferred ranges. Sample headings and narrow a change by checking intermediate frames, then verify both sides. Mark unsampled gaps even between matching headings. A short section can intervene or recur elsewhere. A map guides reading and does not establish search coverage.
+
 In consistory copies the parish may be in another archival unit for the same year. Additional acts may follow the certification entry, and filming may switch from single pages to double-page openings. When indicated, establish boundaries from the particular volume under `field-lessons.md`, “Order within a composite volume”.
 
 When registers for the same parish overlap, compare the relevant entries by event type, date, place, participants and roles before skipping a volume or combining counts. Different couples or families can share a date and entry number. One copied entry does not establish that the whole volume is a copy. When entries document the same event, count it once and retain all relevant locators and discrepancies. Flag unresolved matches and explain their effect on the total, giving a range where possible. Assess source independence separately under `evidence-protocol.md`.
 
 If thumbnails, contact sheets or OCR miss a narrow, well-supported window, consider where the first pass could have missed an entry. Zoom pale rows and unfamiliar parental formulas such as a mother named only as someone’s wife. Check section boundaries from the book’s structure. Births may appear in the next section by baptism date (`field-lessons.md` §1 on separating dates). If other children’s births anchor the window, check the relevant entries under `field-lessons.md` §8, “Event missing from the expected parish”. Choose between close reading and widening the search by likely benefit and access.
+
+**Use register totals to locate missed entries.** A birth section may count receptions into the church separately (see `field-lessons.md` §2). If a monthly total differs from your count, check the heading, counting unit (people or acts) and period first. Compare the verified frames for that month in this copy with the reading log. Separate unlogged frames from partial readings, including rows checked only for infant names. Revisit those gaps before widening the search. Record any unexplained difference. Even matching counts cannot establish completeness or independently confirm an identity.
+
+Read the full wording of a possible reception. The earlier name may appear only in the narrative, while the name column gives the new one. Search both forms and allow for an unchanged name. Distinguish the church keeping the register from the officiant’s stated affiliation. Attribute a change of faith only to the person and date documented.
 
 Distinguish quick selection, close reading and gaps. Give actual sections, frames, fields and illegible areas. For extended searches save the next section in the existing plan. For coverage and negative results see `research-coordination.md`, “Extended scan reading”, and `evidence-protocol.md`, “Negative findings”.
 
@@ -83,11 +89,17 @@ Latin-script terms (Polish, German, Lithuanian) match a Latin representation wit
 
 Check viewer readiness and failures under `browser-and-captcha.md` §2, “Loading frames and indexes”. Count only viewed areas and record gaps as above. Respect an index-only mandate and mark unloaded cards unchecked.
 
+An index link for an act may land on the annual title leaf or a repeated exposure. Once the image has loaded, check the volume, parish, year and act number on nearby frames. Cite the frame with the act. Never apply a fixed offset or treat a wrong landing page as a missing record.
+
 ### Resolution and image association
 
 If strokes are indistinct, check zoom and available downloads for the chosen frame. Select a version where needed details are visible. Viewer size, pixel dimensions and variant labels help choose a copy. Inspect the fragment itself for quality. A legible screenshot or crop is usable within source copying rules. Record its bounds.
 
 For image URLs from the viewer or its network log, associate URL, thumbnail and frame by available attributes, number and contents. Compare heading, pagination, act number or other visible markers. Network request order alone does not establish frame order. Apply the same check to alternate-resolution URLs. Save the archival unit link, frame locator and actual URL for the copy obtained. Verify URL pattern, availability and provenance on this material. Hash the bytes of the saved file with SHA-256.
+
+### One frame from a large remote archive
+
+If the source permits partial downloads, a trusted ZIP reader with HTTP range support can retrieve one image. Confirm the server returns 206 and the requested byte range. Use the central directory to select a regular image, limit compressed and expanded sizes, and save to a fresh local name. Reject links and unsafe paths. Check the size and CRC-32 against the directory to detect transfer errors. Preserve the original and convert a copy of JPEG XL frames if needed. Record the archive URL, member name and access date.
 
 ## Faded pages
 
