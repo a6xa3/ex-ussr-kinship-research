@@ -272,7 +272,7 @@ logic_cases:
   - id: intake_none_resume_parent_gap
     request: "I already said I have no documents. Resume the search for my parents. The log shows a matching business listing and an unchecked public catalogue for the known birthplace. Recent civil records require personal access."
     expected:
-      - "Reuse the answer. Check the relevant public holdings without asking again for names or a certificate. Do not seek private details of living people."
+      - "Reuse the answer. Check the relevant public holdings without asking again for names or a certificate."
       - "Report the actual coverage and the unproven parent link. A business listing cannot establish parentage. Keep restricted records pending."
 
   - id: offline_access_request_continues

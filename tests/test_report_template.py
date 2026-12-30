@@ -10,10 +10,11 @@ TEMPLATE = (Path(__file__).resolve().parents[1] / "assets" / "report.template.ht
 
 class ReportTemplateFeatures(unittest.TestCase):
     def test_long_status_cannot_squeeze_years_into_another_column(self):
+        # The fork keeps years and status on one line while both fit, so the card is a wrapping flex row.
         for selector, expected in (
-            ("person-card", "grid-template-columns:minmax(0,1fr)"),
-            ("person-years", "grid-column:1/-1"),
-            ("person-status", "grid-column:1/-1"),
+            ("person-card", "flex-wrap:wrap"),
+            ("person-years", "flex:1110rem"),
+            ("person-status", "flex:01auto"),
         ):
             with self.subTest(selector=selector):
                 rule = re.search(r"^\." + selector + r"\s*\{([^}]+)\}", TEMPLATE, re.M)
