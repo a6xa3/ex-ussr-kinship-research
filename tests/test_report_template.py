@@ -1,5 +1,7 @@
 """Regression checks for standalone family reports."""
 
+import base64
+import hashlib
 import re
 import unittest
 from pathlib import Path
@@ -27,6 +29,19 @@ class ReportTemplateFeatures(unittest.TestCase):
         policy = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)"', TEMPLATE)
         self.assertIsNotNone(policy)
         self.assertIn("img-src file: data:", [rule.strip() for rule in policy.group(1).split(";")])
+
+    def test_content_policy_allows_exactly_this_script(self):
+        # A browser hashes the script with LF line ends; an edited script with the old hash never runs.
+        script = TEMPLATE.split('<script id="family-explorer">', 1)[1].split("</script>", 1)[0]
+        digest = base64.b64encode(hashlib.sha256(script.encode("utf-8")).digest()).decode()
+        self.assertTrue(f"script-src 'sha256-{digest}'" in TEMPLATE, digest)
+
+    def test_explorer_reads_the_cards_of_every_tree(self):
+        # The fork's line pages have trees of their own; their people join the explorer through data-via.
+        self.assertTrue('document.querySelectorAll(".family-tree .person-card[id]")' in TEMPLATE)
+        # No other tree is read: a card with an id in a sketch elsewhere would remove the explorer.
+        self.assertTrue('.filter(card => figure.contains(card) || card.closest(".line-tree"))' in TEMPLATE)
+        self.assertFalse("показывает только древо шапки" in TEMPLATE)
 
     def test_sidebar_history_labels_and_reset(self):
         for label in ("back", "forward"):

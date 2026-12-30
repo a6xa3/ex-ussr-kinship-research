@@ -27,7 +27,7 @@
 <html lang="&lt;report language tag&gt;" dir="&lt;ltr or rtl&gt;">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kZcjta1xWEHso4SaAAvJxuEq6lPZiGtnuFPUYHSLVNA='; style-src 'unsafe-inline'; img-src file: data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-I7JFh0PyLZ4783JagTsCD/G86yQKa/gchw5vFP517RM='; style-src 'unsafe-inline'; img-src file: data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>&lt;Full name and short description of the research&gt;</title>
 <style>
@@ -530,7 +530,7 @@ figcaption { font:.8125rem/1.65 var(--sans); color:var(--muted); margin-top:8px;
 <!-- Answer the user's questions. Include major findings and what remains unconfirmed. -->
 <div class="lead" id="findings">
   <h2>&lt;Key findings&gt;</h2>
-  <!-- Если исследованы линии матери и отца, каждой линии — своя страница (SKILL.md, шаг 12): <h2 class="pb">Линия …</h2>, сразу <figure class="family-tree line-tree">, затем вводный абзац, главное, связи, люди, хронология, несостыковки; общая часть после линий — с <h2 class="pb">. В древе шапки верхний ряд — карточки линий со ссылками, под ним <div class="tree-connectors twin"> (uncertain-2 — пунктир справа). У карточек линий только href, без id, data-via и data-step: карточка линии с id либо убирает интерактивный просмотр, либо попадает в него как человек; он показывает только древо шапки. -->
+  <!-- Если исследованы линии матери и отца, каждой линии — своя страница (SKILL.md, шаг 12): <h2 class="pb">Линия …</h2>, сразу <figure class="family-tree line-tree">, затем вводный абзац, главное, связи, люди, хронология, несостыковки; общая часть после линий — с <h2 class="pb">. В древе шапки верхний ряд — карточки линий со ссылками, под ним <div class="tree-connectors twin"> (uncertain-2 — пунктир справа). У карточек линий только href, без id, data-via и data-step: карточка линии с id либо убирает интерактивный просмотр, либо попадает в него как человек. Интерактивный просмотр собирает людей из древа шапки и из древ линий с классом line-tree; других древ он не читает. В древе линии нижняя карточка повторяет человека из древа шапки: ей только href, без id. Остальным карточкам древа линии — свой id, data-via, data-step и href, как в древе шапки; у тех, кто связан с нижней карточкой напрямую, data-via — id этого человека в древе шапки. Карточка с id в древе линии убирает интерактивный просмотр целиком, если её id повторяется, data-via не ведёт к существующей карточке, data-step не up, down или across либо href ведёт в никуда. После сборки открыть отчёт: просмотр есть, в нём люди обеих линий. -->
   <ul>
     <li><b>&lt;Short conclusion.&gt;</b> &lt;Explain in one or two sentences.&gt; <span class="tag ok">&lt;Corroborated&gt;</span></li>
     <li><b>&lt;Finding.&gt;</b> &lt;Explanation.&gt; <span class="tag maybe">&lt;Possible&gt;</span></li>
@@ -758,7 +758,9 @@ figcaption { font:.8125rem/1.65 var(--sans); color:var(--muted); margin-top:8px;
   const labels = figure.dataset;
   const words = (el, selector) => el.querySelector(selector)?.textContent.trim() || "";
   const number = value => /^-?\d+(\.\d+)?$/.test(value) ? +value : null;
-  const cards = [...figure.querySelectorAll(".person-card[id]")];
+  // The header tree and the tree of every line page: one explorer for all of them. No other tree is read:
+  // a card with an id in a sketch elsewhere in the report would remove the explorer.
+  const cards = [...document.querySelectorAll(".family-tree .person-card[id]")].filter(card => figure.contains(card) || card.closest(".line-tree"));
   const people = cards.map(card => ({
     id: card.id, card, name: words(card, ".person-name"), role: words(card, ".person-role"),
     years: words(card, ".person-years"), status: words(card, ".person-status"),
