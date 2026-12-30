@@ -32,6 +32,14 @@ class Extract(unittest.TestCase):
                 self.assertEqual(lead["reference"], reference)
                 self.assertFalse(lead["ambiguous"])
 
+    def test_latin_f_is_a_fond_only_after_an_archive_code(self):
+        # «NIAB, f. 136» is a fond; after a call number or in a register «f. 5» is a folio.
+        for value, reference in (("ДАЖО, фонд 1, оп. 77, спр. 100, f. 5", "ДАЖО ф. 1 оп. 77"),
+                                 ("NIAB, f. 136, op. 13, d. 2, l. 5", "NIAB ф. 136")):
+            lead = leads.extract(item(value), {}, {})
+            self.assertEqual((lead["reference"], lead["ambiguous"]), (reference, False), value)
+        self.assertIsNone(leads.extract(item("Baptism register 1850, f. 12v, entry 7", tag="NOTE"), {}, {}))
+
     def test_date_is_not_a_call_number(self):
         for value in ("12/3/1905", "1905/12/3"):
             with self.subTest(value=value):

@@ -12,7 +12,7 @@ GRODNO = "НИАБ в г. Гродно"
 FOND_ID = r"(?:[^\W\d_]-)?\d+[^\W\d_]?"
 FOND = FOND_ID + r"\b(?!\s*[-–—]\s*\w|\s+(?:(?:года|годов|року|років)\b|гг?\.))"
 # The Latin «f.» is the fond of Lithuanian, Latvian and Estonian call numbers: «LVIA, f. 641».
-LABEL = r"\b(?:ф(?:\.|\b)|f\.|фонд[ауі]?\b|fonds?\b)\s*№?\s*"
+LABEL = r"\b(?:ф(?:\.|\b)|f\.|фонд[ауі]?\b|fonds?\b)\s*(?:№\s*)?"
 NUMBER = re.compile(LABEL + "(" + FOND + ")", re.I)
 SEPARATOR = r"[\s.,:/;]*"
 AFTER_CODE = re.compile(SEPARATOR + r"(?:" + LABEL + r")?(" + FOND + ")", re.I)
@@ -55,14 +55,16 @@ def regional_hits(code, text, rows):
 
 # Archives whose codes begin unlike the Russian and Ukrainian ones. A reference has to write them
 # in capitals: «era» is also a word.
-OTHER_ARCHIVES = set("AAN AGAD ANRM AOSPRM ARDA ARDTA CZA EAA EFA ERA ERAF HAA KAA KRVA LCVA LVA LVIA LVVA LYA MNL PDVA "
+OTHER_ARCHIVES = set("AAN AGAD ANA ANRM AOSPRM ARDA ARDTA CZA EAA EFA ERA ERAF HAA KAA KRVA LCVA LVA LVIA LVVA LYA MNL PDVA "
                      "АОПОРМ ГИААР ГИАНП НАА НАГ НАУЗ ОГАОО ОГАЧО ТЦДНИ ЦИАГ ЎЗМА ՀԱԱ".split())
 
 
 def named(code, tail, rows, places):
     """«ЦГА РК» is not «ЦГА Москвы». Where a label names its repository after the acronym, a reference
     that gives a known place or an abbreviation before its fond or first number has to share it."""
-    lead = re.split(r"\d|\b(?:фонд\w*|fonds?|оп|опис\w*|дел[оа])\b", tail, flags=re.I)[0]
+    # shortcut: reads the 120 characters after the code, so a long text stays linear; raise it if a
+    # reference ever puts more words than that between the code and its fond.
+    lead = re.split(r"\d|\b(?:фонд\w*|fonds?|оп|опис\w*|дел[оа])\b", tail[:120], flags=re.I)[0]
     known = places(lead) if places else set()
     short = {word.casefold() for word in re.findall(r"[^\W\d_]{2,}", lead)
              if sum(c.isupper() for c in word) > 1} - {code.casefold()}
@@ -79,10 +81,11 @@ def named(code, tail, rows, places):
     return kept
 
 
-def archive_matches(catalogue, reference, context="", places=None):
+def archive_matches(catalogue, reference, context="", places=None, bare=True):
     """Match archive codes at word boundaries, never a fond number alone.
 
-    places(text) returns the places a text names; find_sources passes its vocabulary."""
+    places(text) returns the places a text names; find_sources passes its vocabulary.
+    bare=False is for free text: «ERA», «LVA», «НАГ» are codes there only before a number."""
     if not reference:
         return []
     reference = KYIV.sub(r"\1 ", reference)
@@ -105,7 +108,7 @@ def archive_matches(catalogue, reference, context="", places=None):
             result.extend(r for r in hits if r.label == GRODNO)
             continue
         if code != "НИАБ" and not code.startswith(("ДА", "ЦД", "ЦГ", "ГА", "РГ", "ЦА", "НАР")) and not (
-                code in OTHER_ARCHIVES and sum(c.isupper() for c in match[0]) > 1):
+                code in OTHER_ARCHIVES and sum(c.isupper() for c in match[0]) > 1 and (bare or number)):
             continue
         hits = named(code, tail, hits, places)
         if code in SHARED:
@@ -116,6 +119,10 @@ def archive_matches(catalogue, reference, context="", places=None):
                 number = AFTER_CODE.match(tail)
             else:
                 hits = [r for r in hits if NUMBER.search(r.label)]
+        elif not number:
+            # «ДАЖО (Житомир), ф. 1», «ЦДАВО України, ф. 582»: a place does not hide the fond.
+            tail = re.sub(r"^\s*(?:\([^()]+\)|України\b)", "", tail, count=1)
+            number = AFTER_CODE.match(tail)
         if number:
             inventory = INVENTORY.match(tail[number.end():])
             result.extend(r for r in hits if matching_fond(r.label, number[1], inventory))

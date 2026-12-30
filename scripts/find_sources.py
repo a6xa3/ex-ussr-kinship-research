@@ -312,9 +312,9 @@ def concepts(text):
 read_archive = archive_matches
 
 
-def archive_matches(catalogue, reference, context=""):
+def archive_matches(catalogue, reference, context="", bare=True):
     """The call-number reader with this vocabulary of places: «ЦГА РК» is not «ЦГА Москвы»."""
-    return read_archive(catalogue, reference, context, lambda text: concepts(text) & PLACE_KEYS)
+    return read_archive(catalogue, reference, context, lambda text: concepts(text) & PLACE_KEYS, bare)
 
 
 def visible_text(body):
@@ -330,7 +330,11 @@ def suggestions(rows, terms, record, year, labels):
     # Also look for country-level finding aids. A hit does not establish local coverage.
     wanted.update(country for city, countries in COUNTRY_HINTS.items() if city in wanted
                   for country in countries.split())
-    if not wanted:
+    # A call number alone is a question too: «ERA.R-2338.3.4» has no topic word.
+    text = " ".join(terms)
+    direct = archive_matches(rows, text, bare=False)
+    area = jurisdiction_matches(rows, text, year, record)
+    if not (wanted or direct or area):
         raise ValueError("supply a topic or place of at least three letters, or a labeled fond number")
 
     hits = []
@@ -351,9 +355,6 @@ def suggestions(rows, terms, record, year, labels):
         return len(matched), rarity, row.label in labels, title_hits, priority(row, record, year)
 
     topic = [hit[0] for hit in sorted(hits, key=score, reverse=True)]
-    text = " ".join(terms)
-    direct = archive_matches(rows, text)
-    area = jurisdiction_matches(rows, text, year, record)
     return list(dict.fromkeys(direct + list(area) + topic))
 
 
@@ -375,7 +376,7 @@ def lookup(args):
         hits = suggestions(rows, args.terms, args.record, args.year, labels)
         limit = args.limit or 10
         shown = hits[:limit]
-        direct = archive_matches(shown, " ".join(args.terms))
+        direct = archive_matches(shown, " ".join(args.terms), bare=False)
         areas = jurisdiction_matches(shown, " ".join(args.terms), args.year, args.record)
         hints = [f"{row.line} archive" if row in direct else f"{row.line} {areas[row][0]}"
                  for row in shown if row in direct or row in areas]

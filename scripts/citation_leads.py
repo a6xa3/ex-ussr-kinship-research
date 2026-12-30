@@ -34,7 +34,10 @@ def extract(item, events, pointers):
         return None
     flat = archive_routes.KYIV.sub(r"\1 ", " ".join(value.split()))
     flat = re.sub(r"\s*/\s*", "/", flat)
-    fond = archive_routes.NUMBER.search(flat)
+    # A Latin «f.» is a fond only after an archive code; elsewhere it is a folio: «f. 12v».
+    fonds = [m for m in archive_routes.NUMBER.finditer(flat)
+             if not m[0].casefold().startswith("f.") or ARCHIVE.search(flat[:m.start()])]
+    fond = fonds[0] if fonds else None
     triple = TRIPLE.search(flat)
     if triple and re.fullmatch(r"(?:\d{1,2}/\d{1,2}/(?:\d{2}|\d{4})|\d{4}/\d{1,2}/\d{1,2})", triple[0]):
         prefix = ARCHIVE.search(flat[:triple.start()])
@@ -59,7 +62,7 @@ def extract(item, events, pointers):
         origin["event_details"] = {k: v for k, v in events[str(event["line"])].items()
                                    if k in {"DATE", "PLAC", "TYPE"} and isinstance(v, str)}
     mixed = fond and triple and not fond.start() <= triple.start() < fond.end()
-    ambiguous = bool(UNCERTAIN.search(flat) or mixed or len(archive_routes.NUMBER.findall(flat)) > 1
+    ambiguous = bool(UNCERTAIN.search(flat) or mixed or len(fonds) > 1
                      or len(TRIPLE.findall(flat)) > 1)
     reference = ""
     if not ambiguous and (triple or fond):

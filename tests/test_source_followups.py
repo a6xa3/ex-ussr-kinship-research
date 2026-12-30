@@ -368,12 +368,26 @@ class Followups(unittest.TestCase):
                           "ГИА Чувашской Республики. Ф. 15", "RA ф. 5", "RAEAA.1.2", "the Soviet era, pan Kowalski",
                           "lvia f. 391", "ЗАГС СССР, ВГД и НЭБ", "PDF"):
             self.assertEqual(urls(reference), [], reference)
+        # The Moldovan archive's own code, and every other listed code, is read.
+        self.assertIn("https://arhiva.gov.md", urls("ANA, ф. 211, оп. 1, д. 12"))
+        for code in sf.citation_leads.archive_routes.OTHER_ARCHIVES:
+            self.assertTrue(urls(code), code)
+        # In free text a word in capitals is a code only before a number: «ERA» is a word, «НАГ» a surname.
+        for text in ("Soviet ERA newspapers of Estonia", "Riga, LVA parish registers 1880",
+                     "НАГ ПЕТР ИВАНОВИЧ ревизская сказка Полтава"):
+            self.assertEqual(sf.find_sources.archive_matches(catalogue, text, bare=False), [], text)
+        # A place in brackets or «України» between the code and the fond does not hide the fond.
+        for reference, label in (("ДАЖО (Житомир), ф. 1", "ДАЖО (Житомир), ф. 1"),
+                                 ("ЦДАВО України, ф. 582", "ЦДАВО, ф. 582")):
+            found = [row.label for row in sf.archive_matches(catalogue, reference)]
+            self.assertTrue(len(found) == 1 and found[0].startswith(label), (reference, found))
         # A label with a Latin «f.» is the row of that fond alone.
         passports = next(row.url for row in catalogue if row.label.startswith("LVIA: Vilnius passport records"))
         self.assertEqual(urls("LVIA, f. 641, ap. 2, b. 15"), [passports, "https://eais.archyvai.lt/repo-ext"])
         # The suggestions read the same call numbers.
         for query, url in (("ЦГА РК ф. 44", "https://cga.kz/"), ("LVIA, f. 768", "https://eais.archyvai.lt/repo-ext"),
-                           ("EAA.5100.1.378 метрические книги", "https://www.ra.ee/dgs/explorer.php")):
+                           ("EAA.5100.1.378 метрические книги", "https://www.ra.ee/dgs/explorer.php"),
+                           ("ERA.R-2338.3.4", "https://www.ra.ee/dgs/explorer.php")):
             self.assertEqual(sf.find_sources.suggestions(catalogue, [query], None, None, set())[0].url, url, query)
 
     def test_continued_urls_keep_physical_lines_and_logical_owner(self):
